@@ -413,6 +413,10 @@
     <string name="statistics_images">Görseller</string>
     <string name="statistics_media_voice_thread">Medya/ses konusu</string>
     <string name="statistics_message_types">Mesaj türleri</string>
+    <string name="statistics_on_this_day">Geçen yıl bugün</string>
+    <string name="statistics_on_this_day_count">Geçen yıl bugün %1$d mesaj</string>
+    <string name="statistics_on_this_day_empty">Geçen yıl bu günden mesaj yok.</string>
+    <string name="statistics_on_this_day_media">Medya veya sesli mesaj</string>
     <string name="statistics_messages_count">%1$d mesaj</string>
     <string name="statistics_scheduled">Zamanlanmış</string>
     <string name="statistics_text">Metin</string>
@@ -423,6 +427,13 @@
     <string name="statistics_total_messages">Toplam mesaj</string>
     <string name="statistics_voice">Ses</string>
     <string name="statistics_voice_duration">Ses süresi</string>
+    <string name="statistics_weekly_active_days">Aktif gün</string>
+    <string name="statistics_weekly_empty">Bu hafta henüz mesaj yok. Bir gönderi yaz!</string>
+    <string name="statistics_weekly_messages">Bu haftaki mesajlar</string>
+    <string name="statistics_weekly_same">Geçen haftayla aynı</string>
+    <string name="statistics_weekly_summary">Bu haftanın özeti</string>
+    <string name="statistics_weekly_top_hashtag">En çok kullanılan etiket: %1$s</string>
+    <string name="statistics_weekly_vs_previous">Geçen haftaya göre: %1$s</string>
     <!-- Sync -->
     <string name="sync_already_paired_msg">\"%1$s\" cihazıyla zaten eşleşmişsin. Eşleşmeyi kaldırıp yeniden eşleştirmek ister misin?</string>
     <string name="sync_already_paired_title">Zaten eşleşmiş</string>

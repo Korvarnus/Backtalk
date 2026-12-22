@@ -80,6 +80,13 @@ class StatisticsScreen : Screen {
                                 navigator.push(ThreadDetailScreen(thread))
                             }
                         }
+                    },
+                    onMessageClick = { messageId ->
+                        scope.launch {
+                            viewModel.getThread(messageId)?.let { thread ->
+                                navigator.push(ThreadDetailScreen(thread))
+                            }
+                        }
                     }
                 )
             }

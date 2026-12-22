@@ -13,6 +13,7 @@ import kotlinx.coroutines.withContext
 import off.kys.backtalk.R
 import off.kys.backtalk.common.Constants
 import off.kys.backtalk.data.local.entity.MessageEntity
+import off.kys.backtalk.domain.model.JournalHighlights
 import off.kys.backtalk.domain.model.MessageId
 import off.kys.backtalk.domain.model.Thread
 import off.kys.backtalk.domain.model.buildThread
@@ -82,6 +83,14 @@ class StatisticsViewModel(
 
                 val topThreads = calculateTopThreads(allMessages).toPersistentList()
 
+                val today = LocalDate.now()
+                val weeklySummary = JournalHighlights.weeklySummary(allMessages, today)
+                val onThisDay = JournalHighlights.onThisDay(
+                    messages = allMessages,
+                    today = today,
+                    mediaFallback = application.getString(R.string.statistics_on_this_day_media)
+                )
+
                 _state.update {
                     it.copy(
                         totalMessages = allMessages.size,
@@ -96,6 +105,8 @@ class StatisticsViewModel(
                         imageCount = imageCount,
                         currentStreak = currentStreak,
                         bestStreak = bestStreak,
+                        weeklySummary = weeklySummary,
+                        onThisDay = onThisDay,
                         isLoading = false
                     )
                 }

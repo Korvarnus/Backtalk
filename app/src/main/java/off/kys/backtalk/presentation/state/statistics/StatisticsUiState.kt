@@ -4,6 +4,8 @@ import androidx.compose.runtime.Immutable
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import off.kys.backtalk.domain.model.MessageId
+import off.kys.backtalk.domain.model.OnThisDaySummary
+import off.kys.backtalk.domain.model.WeeklySummary
 import java.time.LocalDate
 
 @Immutable
@@ -20,6 +22,8 @@ data class StatisticsUiState(
     val imageCount: Int = 0,
     val currentStreak: Int = 0,
     val bestStreak: Int = 0,
+    val weeklySummary: WeeklySummary = WeeklySummary(),
+    val onThisDay: OnThisDaySummary = OnThisDaySummary(),
     val isLoading: Boolean = true
 )
 

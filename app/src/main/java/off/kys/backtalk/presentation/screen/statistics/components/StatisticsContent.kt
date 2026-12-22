@@ -18,6 +18,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import off.kys.backtalk.R
+import off.kys.backtalk.domain.model.MessageId
 import off.kys.backtalk.presentation.state.statistics.StatisticsUiState
 import off.kys.backtalk.presentation.state.statistics.ThreadStat
 
@@ -25,7 +26,8 @@ import off.kys.backtalk.presentation.state.statistics.ThreadStat
 fun StatisticsContent(
     state: StatisticsUiState,
     modifier: Modifier = Modifier,
-    onThreadClick: (ThreadStat) -> Unit = {}
+    onThreadClick: (ThreadStat) -> Unit = {},
+    onMessageClick: (MessageId) -> Unit = {}
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -37,6 +39,19 @@ fun StatisticsContent(
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        item {
+            SectionTitle(stringResource(R.string.statistics_weekly_summary))
+            WeeklySummaryCard(summary = state.weeklySummary)
+        }
+
+        item {
+            SectionTitle(stringResource(R.string.statistics_on_this_day))
+            OnThisDayCard(
+                summary = state.onThisDay,
+                onMessageClick = onMessageClick
+            )
+        }
+
         item {
             SectionTitle(stringResource(R.string.statistics_activity_last_7_days))
             Row(

@@ -459,6 +459,10 @@
     <string name="statistics_duration_seconds">%1$ds</string>
     <string name="statistics_images">Images</string>
     <string name="statistics_message_types">Message Types</string>
+    <string name="statistics_on_this_day">On This Day Last Year</string>
+    <string name="statistics_on_this_day_count">%1$d messages on this day last year</string>
+    <string name="statistics_on_this_day_empty">No messages from this day last year.</string>
+    <string name="statistics_on_this_day_media">Media or voice message</string>
     <string name="statistics_scheduled">Scheduled</string>
     <string name="statistics_text">Text</string>
     <string name="statistics_title">Statistics</string>
@@ -466,6 +470,13 @@
     <string name="statistics_total_messages">Total Messages</string>
     <string name="statistics_voice">Voice</string>
     <string name="statistics_voice_duration">Voice Duration</string>
+    <string name="statistics_weekly_active_days">Active days</string>
+    <string name="statistics_weekly_empty">No messages this week yet. Write a post!</string>
+    <string name="statistics_weekly_messages">Messages this week</string>
+    <string name="statistics_weekly_same">Same as last week</string>
+    <string name="statistics_weekly_summary">Weekly Summary</string>
+    <string name="statistics_weekly_top_hashtag">Top hashtag: %1$s</string>
+    <string name="statistics_weekly_vs_previous">vs last week: %1$s</string>
     <!-- Sync -->
     <string name="sync_already_paired_msg">You are already paired with "%1$s". Do you want to unpair and start a fresh pairing?</string>
     <string name="sync_already_paired_title">Already Paired</string>
