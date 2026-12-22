@@ -31,19 +31,50 @@ abstract class GenerateChangelogAssetTask : DefaultTask() {
         if (!dir.exists()) dir.mkdirs()
         val changelogFile = File(dir, "changelog.txt")
 
-        val logText = runCatching {
-            runCommand("git", "fetch", "--tags")
-            val latestTag = runCommand("git", "describe", "--tags", "--abbrev=0").trim()
-
-            if (latestTag.isNotEmpty()) {
-                val commits = runCommand("git", "log", "$latestTag..HEAD", "--oneline").trim()
-                commits.ifEmpty { "No new commits since $latestTag" }
-            } else {
-                "No git tags found. No changelog available."
-            }
-        }.getOrElse { "Error generating changelog: ${it.message}" }
+        val logText = generateFromGit().getOrElse { generateFromMarkdown() }
 
         changelogFile.writeText(logText)
+    }
+
+    private fun generateFromGit(): Result<String> = runCatching {
+        runCatching { runCommand("git", "fetch", "--tags") }
+        val latestTag = runCommand("git", "describe", "--tags", "--abbrev=0").trim()
+        check(latestTag.isNotEmpty()) { "No git tags found" }
+        val commits = runCommand("git", "log", "$latestTag..HEAD", "--oneline").trim()
+        commits.ifEmpty { "No new commits since $latestTag" }
+    }
+
+    private fun generateFromMarkdown(): String {
+        val markdownFile = project.rootProject.file("CHANGELOG.md")
+        if (!markdownFile.isFile) return "No git tags found. No changelog available."
+
+        val headingRegex = Regex("""^##\s+\[?([^]]+)]?.*$""")
+        val linkRegex = Regex("""\[([^]]+)]\(([^)]+)\)""")
+        val lines = mutableListOf<String>()
+        var version = "Unreleased"
+
+        markdownFile.readLines().forEach { raw ->
+            val line = raw.trim()
+            val heading = headingRegex.matchEntire(line)
+            when {
+                line.startsWith("## ") && heading != null -> {
+                    version = heading.groupValues[1].trim()
+                }
+
+                line.startsWith("- ") || line.startsWith("* ") -> {
+                    val text = line
+                        .removePrefix("- ")
+                        .removePrefix("* ")
+                        .replace(linkRegex, "$1")
+                        .replace("**", "")
+                        .replace("`", "")
+                        .trim()
+                    if (text.isNotEmpty()) lines.add("$version $text")
+                }
+            }
+        }
+
+        return lines.joinToString("\n").ifEmpty { "No changelog entries found." }
     }
 
     private fun runCommand(vararg command: String): String {

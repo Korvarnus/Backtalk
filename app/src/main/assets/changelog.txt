@@ -1,4 +1,4 @@
-e9b2d91 Local fork: personas, single-user feed and Turkish UI
+fc8f726 Local fork: personas, single-user feed and Turkish UI
 eb53361 chore: sync pending source changes
 279724d docs: update project documentation
 a24921b build(gradle): update build configuration
