@@ -42,6 +42,17 @@ class RemindersViewModel(
     }
 
     /**
+     * Schedules a new reminder that will be delivered at [scheduledTime].
+     */
+    fun addReminder(text: String, scheduledTime: Long) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            useCases.scheduleMessage(text = trimmed, scheduledTime = scheduledTime)
+        }
+    }
+
+    /**
      * Cancels a scheduled reminder.
      */
     fun cancelReminder(id: MessageId) {

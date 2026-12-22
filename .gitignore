@@ -28,3 +28,28 @@ keystore.properties
 secrets.*
 .env
 # --- end android-batch ---
+
+# Local configuration and secrets
+/.env
+/.env.*
+!/.env.example
+*.p12
+*.pfx
+signing.properties
+
+# Kotlin / Java
+*.kotlin_module
+*.dex
+*.hprof
+
+# IDE
+.vscode/
+*.ipr
+*.iws
+*.swp
+*.swo
+
+# OS
+Thumbs.db
+
+!gradle/wrapper/gradle-wrapper.jar

@@ -3,6 +3,7 @@ package off.kys.backtalk.presentation.state.statistics
 import androidx.compose.runtime.Immutable
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
+import off.kys.backtalk.domain.model.MessageId
 import java.time.LocalDate
 
 @Immutable
@@ -14,6 +15,7 @@ data class StatisticsUiState(
     val scheduledMessagesCount: Int = 0,
     val activityLast7Days: PersistentList<DayActivity> = persistentListOf(),
     val heatmapData: PersistentList<HeatmapDay> = persistentListOf(),
+    val topThreads: PersistentList<ThreadStat> = persistentListOf(),
     val avgMessageLength: Int = 0,
     val imageCount: Int = 0,
     val currentStreak: Int = 0,
@@ -29,4 +31,11 @@ data class DayActivity(
 data class HeatmapDay(
     val date: LocalDate,
     val count: Int
+)
+
+data class ThreadStat(
+    val threadId: MessageId,
+    val threadTitle: String,
+    val messageCount: Int,
+    val ratio: Float = 0f
 )

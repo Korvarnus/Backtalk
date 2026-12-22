@@ -91,6 +91,13 @@ See the full [CHANGELOG.md](./CHANGELOG.md) for more details.
 
 ---
 
+## Architecture
+
+New contributors and AI assistants can start with the [Architecture Guide](./docs/ARCHITECTURE.md).
+It explains the layers, folder structure, data model, and where to change common things.
+
+---
+
 ## Getting Started
 
 ### Download

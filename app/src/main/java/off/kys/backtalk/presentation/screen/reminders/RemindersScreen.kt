@@ -20,6 +20,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -35,6 +39,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +57,8 @@ import off.kys.backtalk.R
 import off.kys.backtalk.common.lock.LocalDateFormatter
 import off.kys.backtalk.data.local.entity.ScheduledMessageEntity
 import off.kys.backtalk.presentation.components.HintTooltip
+import off.kys.backtalk.presentation.screen.messages.components.MessageSchedulingDialogs
+import off.kys.backtalk.presentation.status.SchedulingStage
 import off.kys.backtalk.presentation.viewmodel.RemindersViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -67,6 +75,11 @@ class RemindersScreen : Screen {
         val navigator = LocalNavigator.currentOrThrow
         val reminderToCancel = remember { mutableStateOf<ScheduledMessageEntity?>(null) }
         val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+        var showAddDialog by rememberSaveable { mutableStateOf(false) }
+        var addText by rememberSaveable { mutableStateOf("") }
+        var schedulingStage by remember { mutableStateOf(SchedulingStage.Hidden) }
+        val datePickerState = rememberDatePickerState()
+        val timePickerState = rememberTimePickerState()
 
         Scaffold(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -84,6 +97,18 @@ class RemindersScreen : Screen {
                         }
                     },
                     scrollBehavior = scrollBehavior
+                )
+            },
+            floatingActionButton = {
+                ExtendedFloatingActionButton(
+                    onClick = { showAddDialog = true },
+                    icon = {
+                        Icon(
+                            painter = painterResource(R.drawable.round_add_24),
+                            contentDescription = null
+                        )
+                    },
+                    text = { Text(stringResource(R.string.reminders_add)) }
                 )
             }
         ) { padding ->
@@ -131,7 +156,7 @@ class RemindersScreen : Screen {
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
                             top = 8.dp,
-                            bottom = 16.dp,
+                            bottom = 96.dp,
                             start = 16.dp,
                             end = 16.dp
                         ),
@@ -151,6 +176,55 @@ class RemindersScreen : Screen {
                 }
             }
         }
+
+        if (showAddDialog) {
+            AlertDialog(
+                onDismissRequest = { showAddDialog = false },
+                title = { Text(stringResource(R.string.reminders_add)) },
+                text = {
+                    OutlinedTextField(
+                        value = addText,
+                        onValueChange = { addText = it },
+                        placeholder = { Text(stringResource(R.string.reminders_add_hint)) },
+                        maxLines = 4,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showAddDialog = false
+                            schedulingStage = SchedulingStage.SelectingDate
+                        },
+                        enabled = addText.isNotBlank()
+                    ) {
+                        Text(stringResource(R.string.reminders_add_time))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showAddDialog = false }) {
+                        Text(stringResource(R.string.common_cancel))
+                    }
+                }
+            )
+        }
+
+        MessageSchedulingDialogs(
+            stage = if (showAddDialog) SchedulingStage.Hidden else schedulingStage,
+            datePickerState = datePickerState,
+            timePickerState = timePickerState,
+            onStageChange = { stage ->
+                schedulingStage = stage
+                if (stage == SchedulingStage.Hidden && addText.isNotBlank()) {
+                    showAddDialog = true
+                }
+            },
+            onSchedule = { timestamp ->
+                viewModel.addReminder(addText, timestamp)
+                addText = ""
+                showAddDialog = false
+            }
+        )
 
         reminderToCancel.value?.let { reminder ->
             AlertDialog(

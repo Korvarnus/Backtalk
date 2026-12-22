@@ -6,6 +6,7 @@ import off.kys.backtalk.common.manager.AlarmScheduler
 import off.kys.backtalk.common.pref.BacktalkPreferences
 import off.kys.backtalk.common.registry.CaptionWordsRegistry
 import off.kys.backtalk.data.local.dao.MessagesDao
+import off.kys.backtalk.data.local.dao.PersonasDao
 import off.kys.backtalk.data.local.dao.ScheduledMessagesDao
 import off.kys.backtalk.data.local.database.MessagesDatabase
 import off.kys.backtalk.data.local.migrations.MIGRATION_1_2
@@ -15,15 +16,19 @@ import off.kys.backtalk.data.local.migrations.MIGRATION_4_5
 import off.kys.backtalk.data.local.migrations.MIGRATION_5_6
 import off.kys.backtalk.data.local.migrations.MIGRATION_6_7
 import off.kys.backtalk.data.local.migrations.MIGRATION_7_8
+import off.kys.backtalk.data.local.migrations.MIGRATION_8_9
+import off.kys.backtalk.data.local.migrations.MIGRATION_9_10
 import off.kys.backtalk.data.repository.BackupRepositoryImpl
 import off.kys.backtalk.data.repository.ChangelogRepositoryImpl
 import off.kys.backtalk.data.repository.MediaRepositoryImpl
 import off.kys.backtalk.data.repository.MessagesRepositoryImpl
+import off.kys.backtalk.data.repository.PersonaRepositoryImpl
 import off.kys.backtalk.data.repository.SyncRepositoryImpl
 import off.kys.backtalk.domain.repository.BackupRepository
 import off.kys.backtalk.domain.repository.ChangelogRepository
 import off.kys.backtalk.domain.repository.MediaRepository
 import off.kys.backtalk.domain.repository.MessagesRepository
+import off.kys.backtalk.domain.repository.PersonaRepository
 import off.kys.backtalk.domain.repository.SyncRepository
 import off.kys.backtalk.plugin.api.ApiLimits
 import off.kys.backtalk.plugin.engine.LuaRuntimeFactory
@@ -58,6 +63,7 @@ import off.kys.backtalk.presentation.viewmodel.MainViewModel
 import off.kys.backtalk.presentation.viewmodel.MediaPickerViewModel
 import off.kys.backtalk.presentation.viewmodel.MessagesViewModel
 import off.kys.backtalk.presentation.viewmodel.OnboardingViewModel
+import off.kys.backtalk.presentation.viewmodel.PersonasViewModel
 import off.kys.backtalk.presentation.viewmodel.PluginOptionsViewModel
 import off.kys.backtalk.presentation.viewmodel.RemindersViewModel
 import off.kys.backtalk.presentation.viewmodel.SettingsViewModel
@@ -67,6 +73,7 @@ import off.kys.backtalk.presentation.viewmodel.PluginsViewModel
 import off.kys.backtalk.presentation.viewmodel.StatisticsViewModel
 import off.kys.backtalk.presentation.viewmodel.ViewModeViewModel
 import off.kys.backtalk.presentation.viewmodel.SyncViewModel
+import off.kys.backtalk.presentation.viewmodel.ThreadsViewModel
 import off.kys.backtalk.sync.NsdHelper
 import off.kys.backtalk.sync.SyncSocketManager
 import off.kys.backtalk.util.AudioPlayer
@@ -115,13 +122,16 @@ private fun Module.databaseModule() {
                 MIGRATION_4_5,
                 MIGRATION_5_6,
                 MIGRATION_6_7,
-                MIGRATION_7_8
+                MIGRATION_7_8,
+                MIGRATION_8_9,
+                MIGRATION_9_10
             )
             .build()
     }
 
     single<MessagesDao> { get<MessagesDatabase>().messagesDao() }
     single<ScheduledMessagesDao> { get<MessagesDatabase>().scheduledMessagesDao() }
+    single<PersonasDao> { get<MessagesDatabase>().personasDao() }
 }
 
 /**
@@ -131,6 +141,7 @@ private fun Module.databaseModule() {
  */
 private fun Module.repositoryModule() {
     single<MessagesRepository> { MessagesRepositoryImpl(get(), get()) }
+    single<PersonaRepository> { PersonaRepositoryImpl(get()) }
     single<BackupRepository> { BackupRepositoryImpl(get()) }
     single<SyncRepository> { SyncRepositoryImpl(get(), get(), get(), get(), get()) }
     single<ChangelogRepository> { ChangelogRepositoryImpl(androidContext()) }
@@ -192,7 +203,9 @@ private fun Module.useCaseModule() {
  */
 private fun Module.viewModelModule() {
     viewModel { MainViewModel(get(), get(), get()) }
-    viewModel { MessagesViewModel(get(), get(), androidApplication()) }
+    viewModel { MessagesViewModel(get(), get(), get(), androidApplication()) }
+    viewModel { ThreadsViewModel(get(), get(), get()) }
+    viewModel { PersonasViewModel(get(), get()) }
     viewModel { SettingsViewModel(androidApplication(), get(), get(), get()) }
     viewModel { SyncViewModel(get()) }
     viewModel { OnboardingViewModel(androidApplication(), get(), get()) }

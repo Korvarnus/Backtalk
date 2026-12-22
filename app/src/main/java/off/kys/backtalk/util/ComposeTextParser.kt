@@ -33,8 +33,9 @@ object ComposeTextParser {
 
     val MARKDOWN_LINK_REGEX = Regex("""\[([^]]+)]\(([^)]+)\)""")
     val NAKED_URL_REGEX = Regex("""(https?://[^\s)\]]+)""")
-    val MENTION_REGEX = Regex("""@(\w+)""")
-    val HASHTAG_REGEX = Regex("""#(\w+)""")
+    private const val WORD_CHARS = "[\\p{L}\\p{M}\\p{N}_]+"
+    val MENTION_REGEX = Regex("""@($WORD_CHARS)""")
+    val HASHTAG_REGEX = Regex("""#($WORD_CHARS)""")
 
     // Block level Regex matchers for lines
     private val CHECKBOX_UNCHECKED_REGEX = Regex("""^(\s*)[-*+]\s+\[\s]\s+(.*)""")

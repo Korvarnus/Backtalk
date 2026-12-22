@@ -54,7 +54,8 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
                     scheduledTimestamp = scheduledMessage.scheduledTimestamp,
                     mediaPath = scheduledMessage.mediaPath,
                     mediaPaths = scheduledMessage.mediaPaths,
-                    mediaType = scheduledMessage.mediaType
+                    mediaType = scheduledMessage.mediaType,
+                    personaId = scheduledMessage.personaId
                 )
 
                 // Insert into messages and delete from scheduled

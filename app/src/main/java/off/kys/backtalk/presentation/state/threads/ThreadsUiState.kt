@@ -1,0 +1,42 @@
+package off.kys.backtalk.presentation.state.threads
+
+import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.persistentListOf
+import off.kys.backtalk.data.local.entity.PersonaEntity
+import off.kys.backtalk.domain.model.Thread
+
+/**
+ * Ordering applied to the thread feed.
+ */
+enum class ThreadSort {
+    NEWEST,
+    POPULAR
+}
+
+/**
+ * Author filter applied to the thread feed.
+ */
+sealed interface ThreadPersonaFilter {
+    data object All : ThreadPersonaFilter
+    data object Self : ThreadPersonaFilter
+    data class Persona(val id: String) : ThreadPersonaFilter
+}
+
+/**
+ * Data class representing the UI state of the threads screen.
+ *
+ * @property threads The visible feed after filtering and sorting.
+ * @property personas All local personas available for authoring.
+ * @property activePersonaId The persona used as the default author, or null for the default self.
+ * @property sort The ordering of the feed.
+ * @property personaFilter The author filter of the feed.
+ * @property query The text or #tag search query.
+ */
+data class ThreadsUiState(
+    val threads: PersistentList<Thread> = persistentListOf(),
+    val personas: PersistentList<PersonaEntity> = persistentListOf(),
+    val activePersonaId: String? = null,
+    val sort: ThreadSort = ThreadSort.NEWEST,
+    val personaFilter: ThreadPersonaFilter = ThreadPersonaFilter.All,
+    val query: String = ""
+)

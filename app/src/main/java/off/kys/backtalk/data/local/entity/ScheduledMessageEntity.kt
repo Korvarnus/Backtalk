@@ -15,6 +15,7 @@ import off.kys.backtalk.domain.model.MessageId
  * @property creationTimestamp The time the message was originally typed and scheduled.
  * @property scheduledTimestamp The time the message is intended to be delivered.
  * @property repliedToId The ID of the message this message is replying to, or null.
+ * @property personaId The ID of the persona that authored this message, or null for the default self.
  */
 @Keep
 @Serializable
@@ -29,6 +30,7 @@ data class ScheduledMessageEntity(
     val repliedToId: MessageId? = null,
     val mediaPath: String? = null,
     val mediaPaths: List<String>? = null,
-    val mediaType: String? = null
+    val mediaType: String? = null,
+    val personaId: String? = null
 ) : java.io.Serializable
 

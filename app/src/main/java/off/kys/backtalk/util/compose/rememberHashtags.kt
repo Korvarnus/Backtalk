@@ -11,7 +11,7 @@ import off.kys.backtalk.presentation.model.MessageUiModel
 @Composable
 fun rememberHashtags(messages: List<MessageUiModel>): List<String> {
     return remember(messages) {
-        val hashtagRegex = Regex("""#(\w+)""")
+        val hashtagRegex = Regex("""#([\p{L}\p{M}\p{N}_]+)""")
         messages.flatMap { message ->
             hashtagRegex.findAll(message.visibleText).map { it.groupValues[1] }.toList()
         }.distinct().sorted()

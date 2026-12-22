@@ -4,9 +4,11 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import off.kys.backtalk.data.local.dao.MessagesDao
+import off.kys.backtalk.data.local.dao.PersonasDao
 import off.kys.backtalk.data.local.dao.ScheduledMessagesDao
 import off.kys.backtalk.data.local.database.converter.Converters
 import off.kys.backtalk.data.local.entity.MessageEntity
+import off.kys.backtalk.data.local.entity.PersonaEntity
 import off.kys.backtalk.data.local.entity.ScheduledMessageEntity
 
 /**
@@ -15,8 +17,8 @@ import off.kys.backtalk.data.local.entity.ScheduledMessageEntity
  * This database includes the [MessageEntity] and provides access to [MessagesDao].
  */
 @Database(
-    entities = [MessageEntity::class, ScheduledMessageEntity::class],
-    version = 8,
+    entities = [MessageEntity::class, ScheduledMessageEntity::class, PersonaEntity::class],
+    version = 10,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -34,4 +36,9 @@ abstract class MessagesDatabase: RoomDatabase() {
      * @return An instance of [ScheduledMessagesDao].
      */
     abstract fun scheduledMessagesDao(): ScheduledMessagesDao
+
+    /**
+     * Returns the Data Access Object (DAO) for the personas table.
+     */
+    abstract fun personasDao(): PersonasDao
 }

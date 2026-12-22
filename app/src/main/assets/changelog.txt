@@ -1,3 +1,9 @@
+e9b2d91 Local fork: personas, single-user feed and Turkish UI
+eb53361 chore: sync pending source changes
+279724d docs: update project documentation
+a24921b build(gradle): update build configuration
+ac11dae chore(gitignore): standardize Android ignore rules
+1869bac chore: stop tracking build artifacts and superseded files
 3377625 refactor(plugin): rebuild view modes as packages of primitives
 81a9152 feat(plugin): let a plugin ask its user for settings
 b1ab3c8 refactor(plugin): index the journal by field, not by thread

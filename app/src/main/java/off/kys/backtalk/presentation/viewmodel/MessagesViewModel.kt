@@ -27,6 +27,7 @@ import off.kys.backtalk.common.pref.BacktalkPreferences
 import off.kys.backtalk.common.registry.CaptionWordsRegistry
 import off.kys.backtalk.data.local.entity.MessageEntity
 import off.kys.backtalk.domain.model.MessageId
+import off.kys.backtalk.domain.repository.PersonaRepository
 import off.kys.backtalk.domain.use_case_bundle.MessagesUseCases
 import off.kys.backtalk.presentation.components.status_scaffold.ScaffoldStatus
 import off.kys.backtalk.presentation.components.status_scaffold.StatusAction
@@ -51,6 +52,7 @@ import kotlin.time.Duration.Companion.milliseconds
 class MessagesViewModel(
     private val useCases: MessagesUseCases,
     private val preferences: BacktalkPreferences,
+    private val personaRepository: PersonaRepository,
     private val application: Application
 ) : AndroidViewModel(application), KoinComponent {
 
@@ -66,6 +68,27 @@ class MessagesViewModel(
     init {
         onEvent(MessagesUiEvent.LoadMessages)
         updateChangelog()
+        observePersonas()
+    }
+
+    private fun observePersonas() {
+        viewModelScope.launch {
+            personaRepository.getAllPersonas().collect { personas ->
+                val activeId = preferences.activePersonaId
+                    ?.takeIf { id -> personas.any { it.id == id } }
+                _uiState.update {
+                    it.copy(
+                        personas = personas.toPersistentList(),
+                        activePersonaId = activeId
+                    )
+                }
+            }
+        }
+    }
+
+    private fun selectPersona(personaId: String?) {
+        preferences.activePersonaId = personaId
+        _uiState.update { it.copy(activePersonaId = personaId) }
     }
 
     private fun updateChangelog() {
@@ -257,6 +280,8 @@ class MessagesViewModel(
                 preferences.swipeHintShown = true
                 _uiState.update { it.copy(swipeHintShown = true) }
             }
+
+            is MessagesUiEvent.SelectPersona -> selectPersona(event.personaId)
         }
     }
 
@@ -316,7 +341,8 @@ class MessagesViewModel(
                                 timestamp = System.currentTimeMillis() + index,
                                 repliedToId = replyTo?.id,
                                 mediaPaths = chunk,
-                                mediaType = actualMediaType
+                                mediaType = actualMediaType,
+                                personaId = _uiState.value.activePersonaId
                             )
                         )
                     }
@@ -380,7 +406,8 @@ class MessagesViewModel(
             useCases.scheduleMessage(
                 text = trimmedText,
                 scheduledTime = scheduledTime,
-                repliedToId = _uiState.value.replyingTo?.id
+                repliedToId = _uiState.value.replyingTo?.id,
+                personaId = _uiState.value.activePersonaId
             )
             showScaffoldMessage(
                 StatusMessage.Res(R.string.message_scheduled_success),
@@ -471,7 +498,7 @@ class MessagesViewModel(
     }
 
     private fun extractHashtags(messages: List<MessageUiModel>): List<String> {
-        val hashtagRegex = Regex("""#(\w+)""")
+        val hashtagRegex = Regex("""#([\p{L}\p{M}\p{N}_]+)""")
         return messages.flatMap { message ->
             hashtagRegex.findAll(message.visibleText).map { it.groupValues[1] }.toList()
         }.distinct().sorted()
@@ -613,7 +640,8 @@ class MessagesViewModel(
                     id = MessageId.generate(),
                     text = trimmedText,
                     timestamp = System.currentTimeMillis(),
-                    repliedToId = _uiState.value.replyingTo?.id
+                    repliedToId = _uiState.value.replyingTo?.id,
+                    personaId = _uiState.value.activePersonaId
                 )
             )
             WorkScheduler.scheduleReminders(application, preferences, forceReplace = true)
@@ -737,7 +765,8 @@ class MessagesViewModel(
                         repliedToId = replyTo?.id,
                         voicePath = destFile.absolutePath,
                         voiceDuration = duration,
-                        waveformData = waveform
+                        waveformData = waveform,
+                        personaId = _uiState.value.activePersonaId
                     )
                 )
                 WorkScheduler.scheduleReminders(application, preferences, forceReplace = true)

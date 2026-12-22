@@ -7,6 +7,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
 import off.kys.backtalk.data.local.entity.MessageEntity
+import off.kys.backtalk.data.local.entity.PersonaEntity
 import off.kys.backtalk.domain.model.MessageId
 import off.kys.backtalk.presentation.components.status_scaffold.ScaffoldStatus
 import off.kys.backtalk.presentation.components.status_scaffold.StatusAction
@@ -61,5 +62,7 @@ data class MessagesUiState(
     val hapticFeedbackEnabled: Boolean = true,
     val swipeHintShown: Boolean = true,
     val externalLinkWarningEnabled: Boolean = true,
-    val disableContextMenuOnLongClick: Boolean = false
+    val disableContextMenuOnLongClick: Boolean = false,
+    val personas: PersistentList<PersonaEntity> = persistentListOf(),
+    val activePersonaId: String? = null
 )

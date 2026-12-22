@@ -212,7 +212,9 @@ private fun MessagesTopBarSection(
         searchResultsCount = state.searchResults.size,
         currentSearchIndex = state.currentSearchResultIndex,
         isImageSelectionOnly = state.selectionMetrics.selectedMessagesCount == 0 && state.selectionMetrics.selectedImagesCount > 0,
-        canDelete = state.selectionMetrics.totalDeletableCount > 0
+        canDelete = state.selectionMetrics.totalDeletableCount > 0,
+        personas = state.personas,
+        activePersonaId = state.activePersonaId
     )
 }
 

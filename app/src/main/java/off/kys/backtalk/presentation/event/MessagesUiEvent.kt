@@ -255,4 +255,11 @@ sealed interface MessagesUiEvent {
      * UI event to navigate to the onboarding screen from the changelog.
      */
     data object SeeOnboarding : MessagesUiEvent
+
+    /**
+     * UI event to change the persona used as the author of new messages.
+     *
+     * @param personaId The selected persona ID, or null for the default self.
+     */
+    data class SelectPersona(val personaId: String?) : MessagesUiEvent
 }

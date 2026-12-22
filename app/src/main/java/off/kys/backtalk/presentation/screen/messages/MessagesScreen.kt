@@ -23,6 +23,7 @@ import off.kys.backtalk.presentation.screen.onboarding.OnboardingScreen
 import off.kys.backtalk.presentation.screen.preferences.SettingsScreen
 import off.kys.backtalk.presentation.screen.reminders.RemindersScreen
 import off.kys.backtalk.presentation.screen.statistics.StatisticsScreen
+import off.kys.backtalk.presentation.screen.threads.ThreadsScreen
 import off.kys.backtalk.presentation.screen.viewmode.openViewMode
 import off.kys.backtalk.presentation.viewmodel.InputBarViewModel
 import off.kys.backtalk.presentation.viewmodel.MessagesViewModel
@@ -56,6 +57,7 @@ class MessagesScreen : Screen {
             MessagesActions(
                 onEvent = viewModel::onEvent,
                 onSettingsClick = { navigator += SettingsScreen() },
+                onThreadsClick = { navigator += ThreadsScreen() },
                 onViewModeClick = { pluginId -> openViewMode(navigator, pluginId, null) },
                 onRemindersClick = { navigator += RemindersScreen() },
                 onStatisticsClick = { navigator += StatisticsScreen() },

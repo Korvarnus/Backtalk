@@ -18,6 +18,7 @@ import off.kys.backtalk.common.pref.BacktalkPreferences
 import off.kys.backtalk.common.registry.CaptionWordsRegistry
 import off.kys.backtalk.data.local.entity.MessageEntity
 import off.kys.backtalk.domain.model.MessageId
+import off.kys.backtalk.domain.repository.PersonaRepository
 import off.kys.backtalk.domain.use_case_bundle.MessagesUseCases
 import off.kys.backtalk.presentation.event.MessagesUiEvent
 import org.junit.After
@@ -40,6 +41,7 @@ class MessagesViewModelTest : KoinTest {
     private lateinit var viewModel: MessagesViewModel
     private val useCases: MessagesUseCases = mockk(relaxed = true)
     private val preferences: BacktalkPreferences = mockk(relaxed = true)
+    private val personaRepository: PersonaRepository = mockk(relaxed = true)
     private val alarmScheduler: AlarmScheduler = mockk(relaxed = true)
     private val application: Application = mockk(relaxed = true)
 
@@ -50,6 +52,7 @@ class MessagesViewModelTest : KoinTest {
         every { application.cacheDir } returns File("/tmp/cache")
         every { application.filesDir } returns File("/tmp/files")
         every { useCases.getAllMessages() } returns flowOf(emptyList())
+        every { personaRepository.getAllPersonas() } returns flowOf(emptyList())
 
         startKoin {
             modules(module {
@@ -58,7 +61,7 @@ class MessagesViewModelTest : KoinTest {
             })
         }
 
-        viewModel = MessagesViewModel(useCases, preferences, application)
+        viewModel = MessagesViewModel(useCases, preferences, personaRepository, application)
     }
 
     @After
@@ -229,7 +232,7 @@ class MessagesViewModelTest : KoinTest {
         messages.forEach { message ->
             coEvery { useCases.getMessageById(message.id) } returns message
         }
-        viewModel = MessagesViewModel(useCases, preferences, application)
+        viewModel = MessagesViewModel(useCases, preferences, personaRepository, application)
 
         val deadline = System.currentTimeMillis() + 5_000
         while (viewModel.uiState.value.messages.size != messages.size) {

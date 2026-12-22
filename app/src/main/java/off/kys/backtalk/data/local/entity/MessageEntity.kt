@@ -41,5 +41,6 @@ data class MessageEntity(
     val isPinned: Boolean = false,
     val mediaPath: String? = null,
     val mediaPaths: List<String>? = null,
-    val mediaType: String? = null
+    val mediaType: String? = null,
+    val personaId: String? = null
 ) : java.io.Serializable

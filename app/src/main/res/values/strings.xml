@@ -193,6 +193,7 @@
     <string name="language_chinese">Chinese (Simplified) (简体中文)</string>
     <string name="language_english">English</string>
     <string name="language_spanish">Spanish (Español)</string>
+    <string name="language_turkish">Turkish (Türkçe)</string>
     <string name="language_system">System Default</string>
     <!-- Link -->
     <string name="link_preview_error_default">Couldn\'t load preview</string>
@@ -332,6 +333,9 @@
     <string name="reminder_message_title">Reflection Time</string>
     <string name="reminder_notification_channel">Daily Reminders</string>
     <!-- Reminders -->
+    <string name="reminders_add">Add reminder</string>
+    <string name="reminders_add_hint">Write a reminder…</string>
+    <string name="reminders_add_time">Select time</string>
     <string name="reminders_cancel_confirm_msg">Are you sure you want to cancel this scheduled reminder?</string>
     <string name="reminders_cancel_confirm_title">Cancel reminder?</string>
     <string name="reminders_empty">No scheduled reminders</string>
@@ -504,6 +508,39 @@
     <string name="theme_dark">Dark</string>
     <string name="theme_light">Light</string>
     <string name="theme_system">System default</string>
+    <!-- Personas -->
+    <string name="personas_active">Active persona</string>
+    <string name="personas_add">New persona</string>
+    <string name="personas_bio">Bio</string>
+    <string name="personas_delete_message">Posts and replies made with %1$s will stay, but they will appear as you.</string>
+    <string name="personas_delete_title">Delete persona?</string>
+    <string name="personas_edit">Edit persona</string>
+    <string name="personas_empty">No personas yet. Create one to give a different voice to your posts.</string>
+    <string name="personas_handle">Handle</string>
+    <string name="personas_name">Name</string>
+    <string name="personas_posts_count">%1$d posts</string>
+    <string name="personas_save">Save</string>
+    <string name="personas_title">Personas</string>
+    <string name="persona_profile_empty">No posts or replies yet.</string>
+    <string name="persona_profile_posts_section">Posts</string>
+    <string name="persona_profile_replies_section">Replies</string>
+    <string name="persona_profile_total">Total</string>
+    <!-- Threads -->
+    <string name="threads_at_you">\@you</string>
+    <string name="threads_at_you_timestamp">\@you · %1$s</string>
+    <string name="threads_empty">No posts yet. Tap “New post” to start your feed.</string>
+    <string name="threads_feed_title">Feed</string>
+    <string name="threads_handle_timestamp">%1$s · %2$s</string>
+    <string name="threads_new_post">New post</string>
+    <string name="threads_post_action">Post</string>
+    <string name="threads_post_hint">What’s on your mind?</string>
+    <string name="threads_reply_action">Reply</string>
+    <string name="threads_reply_hint">Write a reply…</string>
+    <string name="threads_replying_to">Replying to %1$s</string>
+    <string name="threads_cancel_reply">Cancel reply</string>
+    <string name="threads_replies_count">Replies · %1$d</string>
+    <string name="threads_title">Threads</string>
+    <string name="threads_you">You</string>
     <!-- Time -->
     <string name="time_format_12h">12-hour</string>
     <string name="time_format_24h">24-hour</string>
@@ -512,4 +549,14 @@
     <string name="update_dialog_action_now">Update now</string>
     <string name="update_dialog_message">Version %1$s is now available.\n\n%2$s</string>
     <string name="update_dialog_title">Update available</string>
+    <string name="statistics_media_voice_thread">Media/Voice Thread</string>
+    <string name="statistics_messages_count">%1$d messages</string>
+    <string name="statistics_top_threads">Top Threads</string>
+    <string name="statistics_total_activity_percentage">%1$d%% of total activity</string>
+    <string name="threads_filter_all">All</string>
+    <string name="threads_no_results">No matching posts</string>
+    <string name="threads_search_clear">Clear search</string>
+    <string name="threads_search_hint">Search text or #tag</string>
+    <string name="threads_sort_newest">Newest</string>
+    <string name="threads_sort_popular">Popular</string>
 </resources>

@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -26,8 +27,10 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import off.kys.backtalk.R
 import off.kys.backtalk.presentation.components.HintTooltip
 import off.kys.backtalk.presentation.screen.statistics.components.StatisticsContent
+import off.kys.backtalk.presentation.screen.threads.ThreadDetailScreen
 import off.kys.backtalk.presentation.viewmodel.StatisticsViewModel
 import org.koin.compose.viewmodel.koinViewModel
+import kotlinx.coroutines.launch
 
 class StatisticsScreen : Screen {
 
@@ -37,6 +40,7 @@ class StatisticsScreen : Screen {
         val viewModel = koinViewModel<StatisticsViewModel>()
         val state by viewModel.state.collectAsStateWithLifecycle()
         val navigator = LocalNavigator.currentOrThrow
+        val scope = rememberCoroutineScope()
         val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
         Scaffold(
@@ -69,7 +73,14 @@ class StatisticsScreen : Screen {
             } else {
                 StatisticsContent(
                     state = state,
-                    modifier = Modifier.padding(padding)
+                    modifier = Modifier.padding(padding),
+                    onThreadClick = { stat ->
+                        scope.launch {
+                            viewModel.getThread(stat.threadId)?.let { thread ->
+                                navigator.push(ThreadDetailScreen(thread))
+                            }
+                        }
+                    }
                 )
             }
         }

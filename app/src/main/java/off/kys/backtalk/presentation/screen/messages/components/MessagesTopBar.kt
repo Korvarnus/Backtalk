@@ -57,11 +57,13 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import off.kys.backtalk.R
+import off.kys.backtalk.data.local.entity.PersonaEntity
 import off.kys.backtalk.plugin.model.PluginEntry
 import off.kys.backtalk.plugin.registry.PluginRepository
 import off.kys.backtalk.presentation.components.HintTooltip
 import off.kys.backtalk.presentation.event.MessagesUiEvent
 import off.kys.backtalk.presentation.screen.messages.LocalMessagesActions
+import off.kys.backtalk.presentation.screen.personas.components.PersonaAvatar
 import off.kys.backtalk.presentation.screen.viewmode.components.documentPainter
 import off.kys.backtalk.presentation.screen.viewmode.components.documentString
 import off.kys.backtalk.util.emptyString
@@ -88,7 +90,9 @@ fun MessagesTopBar(
     searchResultsCount: Int,
     currentSearchIndex: Int,
     isImageSelectionOnly: Boolean = false,
-    canDelete: Boolean = true
+    canDelete: Boolean = true,
+    personas: List<PersonaEntity> = emptyList(),
+    activePersonaId: String? = null
 ) {
     val appBarColors = TopAppBarDefaults.topAppBarColors()
     val colorTransitionFraction = scrollBehavior.state.overlappedFraction
@@ -138,7 +142,9 @@ fun MessagesTopBar(
             else -> {
                 DefaultTopBar(
                     scrollBehavior = scrollBehavior,
-                    colors = transparentTopAppBarColors
+                    colors = transparentTopAppBarColors,
+                    personas = personas,
+                    activePersonaId = activePersonaId
                 )
             }
         }
@@ -385,10 +391,14 @@ private fun SelectionTopBar(
 @Composable
 private fun DefaultTopBar(
     scrollBehavior: TopAppBarScrollBehavior,
-    colors: TopAppBarColors
+    colors: TopAppBarColors,
+    personas: List<PersonaEntity>,
+    activePersonaId: String?
 ) {
     var showMenu by remember { mutableStateOf(false) }
+    var showPersonaMenu by remember { mutableStateOf(false) }
     val actions = LocalMessagesActions.current
+    val activePersona = personas.firstOrNull { it.id == activePersonaId }
     val plugins = koinInject<PluginRepository>()
     // Opening the menu reads cached manifests only; a plugin's code runs when its screen opens.
     var viewModes by remember { mutableStateOf<List<PluginEntry>?>(null) }
@@ -399,16 +409,53 @@ private fun DefaultTopBar(
 
     TopAppBar(
         title = {
-            Surface(
-                onClick = { actions.onEvent(MessagesUiEvent.ToggleSharedMediaSheet(true)) },
-                color = Color.Transparent,
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.chat_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box {
+                    HintTooltip(stringResource(R.string.personas_title)) {
+                        IconButton(onClick = { showPersonaMenu = true }) {
+                            PersonaAvatar(persona = activePersona, size = 30.dp)
+                        }
+                    }
+
+                    DropdownMenu(
+                        expanded = showPersonaMenu,
+                        onDismissRequest = { showPersonaMenu = false },
+                        modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    ) {
+                        PersonaMenuOption(
+                            label = stringResource(R.string.threads_you),
+                            persona = null,
+                            selected = activePersonaId == null,
+                            onClick = {
+                                showPersonaMenu = false
+                                actions.onEvent(MessagesUiEvent.SelectPersona(null))
+                            }
+                        )
+                        personas.forEach { persona ->
+                            PersonaMenuOption(
+                                label = persona.name,
+                                persona = persona,
+                                selected = activePersonaId == persona.id,
+                                onClick = {
+                                    showPersonaMenu = false
+                                    actions.onEvent(MessagesUiEvent.SelectPersona(persona.id))
+                                }
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    onClick = { actions.onEvent(MessagesUiEvent.ToggleSharedMediaSheet(true)) },
+                    color = Color.Transparent,
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.chat_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
             }
         },
         actions = {
@@ -445,6 +492,14 @@ private fun DefaultTopBar(
                                     TransformOrigin(pivotFractionX = 1f, pivotFractionY = 0f)
                             },
                     ) {
+                        MenuOption(
+                            label = stringResource(R.string.threads_feed_title),
+                            painter = painterResource(R.drawable.round_thread_24px),
+                            onClick = {
+                                showMenu = false
+                                actions.onThreadsClick()
+                            }
+                        )
                         viewModes?.forEach { entry ->
                             MenuOption(
                                 label = documentString(entry.title, emptyMap()) ?: entry.id,
@@ -495,6 +550,39 @@ private fun DefaultTopBar(
         },
         scrollBehavior = scrollBehavior,
         colors = colors
+    )
+}
+
+@Composable
+private fun PersonaMenuOption(
+    label: String,
+    persona: PersonaEntity?,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    DropdownMenuItem(
+        text = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+            )
+        },
+        onClick = onClick,
+        leadingIcon = {
+            PersonaAvatar(persona = persona, size = 24.dp)
+        },
+        trailingIcon = if (selected) {
+            {
+                Icon(
+                    painter = painterResource(R.drawable.round_check_24),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+        } else null,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
     )
 }
 

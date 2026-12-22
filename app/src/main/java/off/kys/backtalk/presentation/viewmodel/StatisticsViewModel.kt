@@ -10,11 +10,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import off.kys.backtalk.R
+import off.kys.backtalk.common.Constants
 import off.kys.backtalk.data.local.entity.MessageEntity
+import off.kys.backtalk.domain.model.MessageId
+import off.kys.backtalk.domain.model.Thread
+import off.kys.backtalk.domain.model.buildThread
 import off.kys.backtalk.domain.repository.MessagesRepository
 import off.kys.backtalk.presentation.state.statistics.DayActivity
 import off.kys.backtalk.presentation.state.statistics.HeatmapDay
 import off.kys.backtalk.presentation.state.statistics.StatisticsUiState
+import off.kys.backtalk.presentation.state.statistics.ThreadStat
+import off.kys.backtalk.util.emptyString
 import java.text.SimpleDateFormat
 import java.time.DayOfWeek
 import java.time.Instant
@@ -26,7 +33,7 @@ import java.util.Locale
 
 class StatisticsViewModel(
     private val repository: MessagesRepository,
-    application: Application
+    private val application: Application
 ) : AndroidViewModel(application) {
 
     private val _state = MutableStateFlow(StatisticsUiState())
@@ -34,6 +41,15 @@ class StatisticsViewModel(
 
     init {
         loadStatistics()
+    }
+
+    /**
+     * Builds the thread that starts at [rootId], including all reply descendants.
+     */
+    suspend fun getThread(rootId: MessageId): Thread? {
+        val allMessages = repository.getAllMessagesSync()
+        val root = allMessages.firstOrNull { it.id == rootId } ?: return null
+        return buildThread(root, allMessages)
     }
 
     private fun loadStatistics() {
@@ -64,6 +80,8 @@ class StatisticsViewModel(
                 val currentStreak = calculateCurrentStreak(allMessages)
                 val bestStreak = calculateBestStreak(allMessages)
 
+                val topThreads = calculateTopThreads(allMessages).toPersistentList()
+
                 _state.update {
                     it.copy(
                         totalMessages = allMessages.size,
@@ -73,6 +91,7 @@ class StatisticsViewModel(
                         scheduledMessagesCount = scheduledMessages.size,
                         activityLast7Days = activity,
                         heatmapData = heatmapData,
+                        topThreads = topThreads,
                         avgMessageLength = avgLen,
                         imageCount = imageCount,
                         currentStreak = currentStreak,
@@ -211,5 +230,60 @@ class StatisticsViewModel(
             currentDate = currentDate.plusDays(1)
         }
         return heatmapData
+    }
+
+    private fun calculateTopThreads(messages: List<MessageEntity>): List<ThreadStat> {
+        if (messages.isEmpty()) return emptyList()
+
+        val sorted = messages.sortedBy { it.timestamp }
+        val groups = mutableListOf<MutableList<MessageEntity>>()
+
+        sorted.forEach { message ->
+            var foundGroup = false
+
+            if (message.repliedToId != null) {
+                for (group in groups) {
+                    if (group.first().id == message.repliedToId) {
+                        group.add(message)
+                        foundGroup = true
+                        break
+                    }
+                }
+            }
+
+            if (!foundGroup) {
+                val lastGroup = groups.lastOrNull()
+                if (lastGroup != null) {
+                    val lastMessage = lastGroup.last()
+                    if (message.timestamp - lastMessage.timestamp < Constants.TIME_GAP_FOR_HEADER) {
+                        lastGroup.add(message)
+                        foundGroup = true
+                    }
+                }
+            }
+
+            if (!foundGroup) {
+                groups.add(mutableListOf(message))
+            }
+        }
+
+        val topFiveGroups = groups.sortedByDescending { it.size }.take(5)
+        val maxCount = topFiveGroups.firstOrNull()?.size ?: 1
+
+        return topFiveGroups.map { group ->
+            val rootMsg = group.first()
+            val title = if (rootMsg.text.isNotEmpty()) {
+                rootMsg.text.take(20).plus(if (rootMsg.text.length > 20) "…" else emptyString())
+            } else {
+                application.getString(R.string.statistics_media_voice_thread)
+            }
+
+            ThreadStat(
+                threadId = rootMsg.id,
+                threadTitle = title,
+                messageCount = group.size,
+                ratio = group.size.toFloat() / maxCount
+            )
+        }
     }
 }
