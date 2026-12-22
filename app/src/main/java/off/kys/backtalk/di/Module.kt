@@ -18,6 +18,7 @@ import off.kys.backtalk.data.local.migrations.MIGRATION_6_7
 import off.kys.backtalk.data.local.migrations.MIGRATION_7_8
 import off.kys.backtalk.data.local.migrations.MIGRATION_8_9
 import off.kys.backtalk.data.local.migrations.MIGRATION_9_10
+import off.kys.backtalk.data.local.migrations.MIGRATION_10_11
 import off.kys.backtalk.data.repository.BackupRepositoryImpl
 import off.kys.backtalk.data.repository.ChangelogRepositoryImpl
 import off.kys.backtalk.data.repository.MediaRepositoryImpl
@@ -124,7 +125,8 @@ private fun Module.databaseModule() {
                 MIGRATION_6_7,
                 MIGRATION_7_8,
                 MIGRATION_8_9,
-                MIGRATION_9_10
+                MIGRATION_9_10,
+                MIGRATION_10_11
             )
             .build()
     }

@@ -10,13 +10,21 @@ class SyncData(
     private val personasDao: PersonasDao
 ) {
     /**
-     * Syncs remote data with local data using "latest-wins" strategy for messages.
-     * Personas are merged by id; the incoming copy replaces the local one.
+     * Syncs remote data with local data using "latest-wins" conflict resolution.
+     * Personas are merged by id and the copy with the newer [PersonaEntity.updatedAt] wins.
+     * Messages are merged by id and the copy with the newer edit time wins.
      * @param remoteData The data received from another device.
      */
     suspend operator fun invoke(remoteData: BackupData) {
         if (remoteData.personas.isNotEmpty()) {
-            personasDao.insertPersonas(remoteData.personas)
+            val localById = personasDao.getAllPersonasSync().associateBy { it.id }
+            val personasToWrite = remoteData.personas.filter { remote ->
+                val local = localById[remote.id]
+                local == null || remote.updatedAt > local.updatedAt
+            }
+            if (personasToWrite.isNotEmpty()) {
+                personasDao.insertPersonas(personasToWrite)
+            }
         }
 
         val remoteMessages = remoteData.messages

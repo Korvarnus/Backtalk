@@ -73,6 +73,7 @@ class PersonasViewModel(
             .removePrefix("@")
             .ifBlank { cleanName.toHandle() }
 
+        val now = System.currentTimeMillis()
         val persona = PersonaEntity(
             id = id ?: UUID.randomUUID().toString(),
             name = cleanName,
@@ -81,7 +82,8 @@ class PersonasViewModel(
             createdAt = _uiState.value.personas
                 .firstOrNull { it.id == id }
                 ?.createdAt
-                ?: System.currentTimeMillis()
+                ?: now,
+            updatedAt = now
         )
 
         val newActiveId = persona.id.takeIf {

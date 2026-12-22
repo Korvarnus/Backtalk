@@ -7,12 +7,17 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import off.kys.backtalk.common.pref.BacktalkPreferences
@@ -27,6 +32,7 @@ import off.kys.backtalk.sync.SyncErrorCode
 import off.kys.backtalk.sync.SyncException
 import off.kys.backtalk.sync.SyncPacket
 import off.kys.backtalk.sync.SyncSocketManager
+import java.util.concurrent.ConcurrentHashMap
 
 class SyncRepositoryImpl(
     private val preferences: BacktalkPreferences,
@@ -58,6 +64,11 @@ class SyncRepositoryImpl(
     @Volatile
     private var pendingPairingDevice: DeviceInfo? = null
     private var pairingResponseDeferred: CompletableDeferred<Boolean>? = null
+
+    private val syncMutex = Mutex()
+    private val autoSyncJobs = ConcurrentHashMap<String, Job>()
+    private val lastAutoSyncStart = ConcurrentHashMap<String, Long>()
+    private var autoSyncTicker: Job? = null
 
     private fun loadPairedDevices(): List<DeviceInfo> = try {
         json.decodeFromString<List<DeviceInfo>>(preferences.pairedDevicesJson ?: "[]")
@@ -106,6 +117,7 @@ class SyncRepositoryImpl(
 
                 // Auto-update paired device info
                 updateDeviceStatus(device, true)
+                startAutoSync(_pairedDevices.value.firstOrNull { it.id == device.id })
 
                 if (_discoveredDevices.value.none { it.id == device.id }) {
                     _discoveredDevices.value += device
@@ -125,10 +137,23 @@ class SyncRepositoryImpl(
                 }
             }
         )
+
+        // Periodic two-way sync while discovery keeps the server reachable.
+        autoSyncTicker?.cancel()
+        autoSyncTicker = scope.launch {
+            while (isActive) {
+                delay(AUTO_SYNC_INTERVAL_MS)
+                _pairedDevices.value
+                    .filter { it.isPaired && it.isOnline && it.address != null }
+                    .forEach(::startAutoSync)
+            }
+        }
     }
 
     override fun stopDiscovery() {
         nsdHelper.stopDiscovery()
+        autoSyncTicker?.cancel()
+        autoSyncTicker = null
     }
 
     override fun startServer() {
@@ -178,6 +203,7 @@ class SyncRepositoryImpl(
                 }
                 pendingPairingPin = null
                 pendingPairingDevice = null
+                startAutoSync(_pairedDevices.value.firstOrNull { it.id == pairedDevice.id })
                 SyncPacket.PinVerificationResponse(success = true)
             } else {
                 SyncPacket.PinVerificationResponse(success = false)
@@ -257,6 +283,7 @@ class SyncRepositoryImpl(
                     updatePairedDevices { current ->
                         current.filter { it.id != pairedDevice.id } + pairedDevice
                     }
+                    startAutoSync(_pairedDevices.value.firstOrNull { it.id == pairedDevice.id })
                     Result.success(true)
                 } else {
                     Result.failure(SyncException(SyncErrorCode.INVALID_PIN))
@@ -271,69 +298,103 @@ class SyncRepositoryImpl(
         }
     }
 
-    override suspend fun syncWithDevice(device: DeviceInfo): Result<Unit> {
+    /**
+     * Two-way sync: pushes local data, then pulls the merged remote snapshot.
+     * Both sides resolve conflicts by newest modification time.
+     */
+    override suspend fun syncWithDevice(device: DeviceInfo): Result<Unit> = syncMutex.withLock {
         val address = device.address
-            ?: return Result.failure(SyncException(SyncErrorCode.DEVICE_NOT_FOUND))
-        return try {
-            val messages = messagesDao.getAllMessages().first()
-            val personas = personasDao.getAllPersonas().first()
+            ?: return@withLock Result.failure(SyncException(SyncErrorCode.DEVICE_NOT_FOUND))
+        try {
             val backupData = BackupData(
-                messages = messages,
+                messages = messagesDao.getAllMessages().first(),
                 preferences = emptyMap(),
-                personas = personas
+                personas = personasDao.getAllPersonas().first()
             )
-            val packet = SyncPacket.DataUpdate(backupData)
-
-            val response = socketManager.sendPacketWithRetry(address, device.port, packet)
-            when (response) {
-                is SyncPacket.Ack -> {
-                    if (response.success) {
-                        updateDeviceStatus(device, true)
-                        Result.success(Unit)
-                    } else {
-                        updateDeviceStatus(device, false)
-                        Result.failure(SyncException(SyncErrorCode.SYNC_FAILED))
-                    }
+            val pushResponse = socketManager.sendPacketWithRetry(
+                address,
+                device.port,
+                SyncPacket.DataUpdate(backupData)
+            )
+            when (pushResponse) {
+                is SyncPacket.Ack -> if (!pushResponse.success) {
+                    updateDeviceStatus(device, false)
+                    return@withLock Result.failure(SyncException(SyncErrorCode.SYNC_FAILED))
                 }
                 is SyncPacket.Error -> {
                     updateDeviceStatus(device, false)
-                    Result.failure(SyncException(response.errorCode, response.message))
+                    return@withLock Result.failure(
+                        SyncException(pushResponse.errorCode, pushResponse.message)
+                    )
                 }
                 else -> {
                     updateDeviceStatus(device, false)
-                    Result.failure(SyncException(SyncErrorCode.CONNECTION_FAILED))
+                    return@withLock Result.failure(SyncException(SyncErrorCode.CONNECTION_FAILED))
                 }
             }
+            pullFromDevice(device, address)
         } catch (e: Exception) {
             updateDeviceStatus(device, false)
             Result.failure(e)
         }
     }
 
-    override suspend fun pullSync(device: DeviceInfo): Result<Unit> {
+    override suspend fun pullSync(device: DeviceInfo): Result<Unit> = syncMutex.withLock {
         val address = device.address
-            ?: return Result.failure(SyncException(SyncErrorCode.DEVICE_NOT_FOUND))
-        return try {
-            val request = SyncPacket.SyncRequest(requesterId = preferences.deviceId)
-            val response = socketManager.sendPacketWithRetry(address, device.port, request)
-            when (response) {
-                is SyncPacket.DataUpdate -> {
-                    syncData(response.backupData)
-                    updateDeviceStatus(device, true)
-                    Result.success(Unit)
-                }
-                is SyncPacket.Error -> {
-                    updateDeviceStatus(device, false)
-                    Result.failure(SyncException(response.errorCode, response.message))
-                }
-                else -> {
-                    updateDeviceStatus(device, false)
-                    Result.failure(SyncException(SyncErrorCode.CONNECTION_FAILED))
-                }
-            }
+            ?: return@withLock Result.failure(SyncException(SyncErrorCode.DEVICE_NOT_FOUND))
+        try {
+            pullFromDevice(device, address)
         } catch (e: Exception) {
             updateDeviceStatus(device, false)
             Result.failure(e)
+        }
+    }
+
+    private suspend fun pullFromDevice(device: DeviceInfo, address: String): Result<Unit> {
+        val request = SyncPacket.SyncRequest(requesterId = preferences.deviceId)
+        val response = socketManager.sendPacketWithRetry(address, device.port, request)
+        return when (response) {
+            is SyncPacket.DataUpdate -> {
+                syncData(response.backupData)
+                markSynced(device)
+                Result.success(Unit)
+            }
+            is SyncPacket.Error -> {
+                updateDeviceStatus(device, false)
+                Result.failure(SyncException(response.errorCode, response.message))
+            }
+            else -> {
+                updateDeviceStatus(device, false)
+                Result.failure(SyncException(SyncErrorCode.CONNECTION_FAILED))
+            }
+        }
+    }
+
+    private fun startAutoSync(device: DeviceInfo?) {
+        if (device == null || !device.isPaired || !device.isOnline || device.address == null) return
+        val now = System.currentTimeMillis()
+        val last = lastAutoSyncStart[device.id] ?: 0L
+        if (now - last < AUTO_SYNC_COOLDOWN_MS) return
+        if (autoSyncJobs[device.id]?.isActive == true) return
+        lastAutoSyncStart[device.id] = now
+        autoSyncJobs[device.id] = scope.launch {
+            syncWithDevice(device)
+        }
+    }
+
+    private fun markSynced(device: DeviceInfo) {
+        val now = System.currentTimeMillis()
+        updatePairedDevices { paired ->
+            if (paired.none { it.id == device.id }) paired
+            else paired.map {
+                if (it.id == device.id) it.copy(
+                    address = device.address ?: it.address,
+                    port = if (device.port != 0) device.port else it.port,
+                    isOnline = true,
+                    lastSeenTimestamp = now,
+                    lastSyncTimestamp = now
+                ) else it
+            }
         }
     }
 
@@ -426,5 +487,7 @@ class SyncRepositoryImpl(
 
     private companion object {
         const val TAG = "SyncRepository"
+        const val AUTO_SYNC_COOLDOWN_MS = 10_000L
+        const val AUTO_SYNC_INTERVAL_MS = 30_000L
     }
 }

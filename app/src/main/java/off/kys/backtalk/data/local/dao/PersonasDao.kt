@@ -21,6 +21,12 @@ interface PersonasDao {
     fun getAllPersonas(): Flow<List<PersonaEntity>>
 
     /**
+     * Returns all personas as a list, used by sync conflict resolution.
+     */
+    @Query("SELECT * FROM personas ORDER BY createdAt ASC")
+    suspend fun getAllPersonasSync(): List<PersonaEntity>
+
+    /**
      * Inserts or replaces a persona.
      */
     @Insert(onConflict = OnConflictStrategy.REPLACE)

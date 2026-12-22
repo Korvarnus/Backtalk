@@ -1,5 +1,6 @@
 package off.kys.backtalk.domain.use_case
 
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -24,6 +25,7 @@ class SyncDataTest {
     fun setUp() {
         messagesDao = mockk(relaxed = true)
         personasDao = mockk(relaxed = true)
+        runBlocking { coEvery { personasDao.getAllPersonasSync() } returns emptyList() }
         syncData = SyncData(messagesDao, personasDao)
     }
 
@@ -138,5 +140,40 @@ class SyncDataTest {
 
         coVerify(exactly = 1) { personasDao.insertPersonas(listOf(persona)) }
         coVerify(exactly = 1) { messagesDao.insertMessages(listOf(message)) }
+    }
+
+    @Test
+    fun `sync keeps the persona with the newer updatedAt and inserts new ones`() = runBlocking {
+        val localNewer = PersonaEntity(
+            id = "p1", name = "Local", handle = "local", createdAt = 100L, updatedAt = 300L
+        )
+        val localOlder = PersonaEntity(
+            id = "p2", name = "Old", handle = "old", createdAt = 100L, updatedAt = 100L
+        )
+        val remoteNew = PersonaEntity(
+            id = "p3", name = "New", handle = "new", createdAt = 50L, updatedAt = 50L
+        )
+        val remoteNewer = PersonaEntity(
+            id = "p2", name = "Remote", handle = "old", createdAt = 100L, updatedAt = 200L
+        )
+        val remoteStale = PersonaEntity(
+            id = "p1", name = "Remote stale", handle = "local", createdAt = 100L, updatedAt = 200L
+        )
+        val remoteSameTime = PersonaEntity(
+            id = "p1", name = "Remote same time", handle = "local", createdAt = 100L, updatedAt = 300L
+        )
+        coEvery { personasDao.getAllPersonasSync() } returns listOf(localNewer, localOlder)
+
+        syncData(
+            BackupData(
+                messages = emptyList(),
+                preferences = emptyMap(),
+                personas = listOf(remoteNew, remoteNewer, remoteStale, remoteSameTime)
+            )
+        )
+
+        coVerify(exactly = 1) {
+            personasDao.insertPersonas(listOf(remoteNew, remoteNewer))
+        }
     }
 }

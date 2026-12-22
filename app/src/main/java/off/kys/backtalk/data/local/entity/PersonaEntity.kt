@@ -16,6 +16,7 @@ import kotlinx.serialization.Serializable
  * @property handle The unique handle of the persona, without the leading `@`.
  * @property bio A short description of the persona.
  * @property createdAt The time the persona was created, in milliseconds.
+ * @property updatedAt The time the persona was last changed, in milliseconds. Used to resolve sync conflicts.
  */
 @Keep
 @Serializable
@@ -26,5 +27,6 @@ data class PersonaEntity(
     val name: String,
     val handle: String,
     val bio: String = "",
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = createdAt
 ) : java.io.Serializable
