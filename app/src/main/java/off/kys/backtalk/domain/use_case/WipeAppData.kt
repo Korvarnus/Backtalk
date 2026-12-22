@@ -6,6 +6,7 @@ import kotlinx.coroutines.withContext
 import off.kys.backtalk.common.manager.AlarmScheduler
 import off.kys.backtalk.common.pref.BacktalkPreferences
 import off.kys.backtalk.data.local.dao.MessagesDao
+import off.kys.backtalk.data.local.dao.PersonasDao
 import off.kys.backtalk.data.local.dao.ScheduledMessagesDao
 import off.kys.backtalk.domain.repository.SyncRepository
 
@@ -16,6 +17,7 @@ class WipeAppData(
     private val context: Context,
     private val messagesDao: MessagesDao,
     private val scheduledMessagesDao: ScheduledMessagesDao,
+    private val personasDao: PersonasDao,
     private val alarmScheduler: AlarmScheduler,
     private val preferences: BacktalkPreferences,
     private val syncRepository: SyncRepository
@@ -33,6 +35,7 @@ class WipeAppData(
         // Clear Database
         messagesDao.deleteAllMessages()
         scheduledMessagesDao.deleteAllScheduledMessages()
+        personasDao.deleteAllPersonas()
 
         // Clear Preferences
         preferences.clearAll()

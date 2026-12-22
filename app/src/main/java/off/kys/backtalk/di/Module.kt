@@ -167,7 +167,7 @@ private fun Module.useCaseModule() {
     single { GetAllScheduledMessages(get()) }
     single { CancelScheduledMessage(get(), get()) }
     single { CheckAppUpdate() }
-    single { WipeAppData(androidContext(), get(), get(), get(), get(), get()) }
+    single { WipeAppData(androidContext(), get(), get(), get(), get(), get(), get()) }
     single { ExportBackup(get(), get(), get(), get()) }
     single { ImportBackup(get(), get(), get(), get(), get()) }
     single { SyncData(get(), get()) }
