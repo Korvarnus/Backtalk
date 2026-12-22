@@ -9,6 +9,7 @@ import kotlinx.serialization.json.Json
 import off.kys.backtalk.R
 import off.kys.backtalk.common.pref.BacktalkPreferences
 import off.kys.backtalk.data.local.dao.MessagesDao
+import off.kys.backtalk.data.local.dao.PersonasDao
 import off.kys.backtalk.domain.model.BackupData
 import off.kys.backtalk.domain.repository.BackupRepository
 import off.kys.backtalk.util.CryptoUtils
@@ -25,7 +26,8 @@ class ImportBackup(
     private val context: Context,
     private val messagesDao: MessagesDao,
     private val preferences: BacktalkPreferences,
-    private val backupRepository: BackupRepository
+    private val backupRepository: BackupRepository,
+    private val personasDao: PersonasDao
 ) {
     private val backupJson = Json { ignoreUnknownKeys = true }
 
@@ -143,9 +145,12 @@ class ImportBackup(
 
             // A replace that dies half way through would leave the ledger with only part of the
             // backup, so both the delete and the insert have to share one transaction.
+            val restoredPersonas = backupData.personas
             if (clearExisting) {
+                personasDao.replaceAllPersonas(restoredPersonas)
                 messagesDao.replaceAllMessages(restoredMessages)
             } else {
+                personasDao.insertPersonas(restoredPersonas)
                 messagesDao.insertMessages(restoredMessages)
             }
 

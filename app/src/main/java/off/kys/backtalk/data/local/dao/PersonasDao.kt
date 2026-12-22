@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 import off.kys.backtalk.data.local.entity.PersonaEntity
 
@@ -24,6 +25,27 @@ interface PersonasDao {
      */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPersona(persona: PersonaEntity)
+
+    /**
+     * Inserts or replaces many personas in one statement. Used by restore and sync paths.
+     */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPersonas(personas: List<PersonaEntity>)
+
+    /**
+     * Deletes every persona from the database.
+     */
+    @Query("DELETE FROM personas")
+    suspend fun deleteAllPersonas()
+
+    /**
+     * Replaces the whole table with [personas] atomically.
+     */
+    @Transaction
+    suspend fun replaceAllPersonas(personas: List<PersonaEntity>) {
+        deleteAllPersonas()
+        insertPersonas(personas)
+    }
 
     /**
      * Deletes a persona by its unique identifier.

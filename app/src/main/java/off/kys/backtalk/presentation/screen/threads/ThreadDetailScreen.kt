@@ -54,8 +54,8 @@ class ThreadDetailScreen(val thread: Thread) : Screen {
         var replyTarget by remember { mutableStateOf<MessageEntity?>(null) }
 
         // Rebuild the thread from the latest messages so new replies appear immediately.
-        val liveThread = remember(state.threads, thread.root.id) {
-            val latestRoot = state.threads
+        val liveThread = remember(state.allThreads, thread.root.id) {
+            val latestRoot = state.allThreads
                 .asSequence()
                 .flatMap { sequenceOf(it.root) + it.replies.asSequence() }
                 .firstOrNull { it.id == thread.root.id }

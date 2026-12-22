@@ -9,6 +9,7 @@ import off.kys.backtalk.common.pref.BacktalkPreferences
 import off.kys.backtalk.domain.model.BackupData
 import off.kys.backtalk.domain.repository.BackupRepository
 import off.kys.backtalk.domain.repository.MessagesRepository
+import off.kys.backtalk.domain.repository.PersonaRepository
 import off.kys.backtalk.util.CryptoUtils
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -21,7 +22,8 @@ import java.util.zip.ZipOutputStream
 class ExportBackup(
     private val messagesRepository: MessagesRepository,
     private val preferences: BacktalkPreferences,
-    private val backupRepository: BackupRepository
+    private val backupRepository: BackupRepository,
+    private val personaRepository: PersonaRepository
 ) {
     /**
      * Executes the export.
@@ -32,9 +34,14 @@ class ExportBackup(
     suspend operator fun invoke(uri: Uri, password: String?): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val messages = messagesRepository.getAllMessages().first()
+            val personas = personaRepository.getAllPersonas().first()
             val prefsMap = preferences.getExportablePreferences()
 
-            val backupData = BackupData(messages = messages, preferences = prefsMap)
+            val backupData = BackupData(
+                messages = messages,
+                preferences = prefsMap,
+                personas = personas
+            )
             val json = Json.encodeToString(backupData)
 
             val bays = ByteArrayOutputStream()

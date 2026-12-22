@@ -17,6 +17,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import off.kys.backtalk.common.pref.BacktalkPreferences
 import off.kys.backtalk.data.local.dao.MessagesDao
+import off.kys.backtalk.data.local.dao.PersonasDao
 import off.kys.backtalk.domain.model.BackupData
 import off.kys.backtalk.domain.repository.SyncRepository
 import off.kys.backtalk.domain.use_case.SyncData
@@ -32,6 +33,7 @@ class SyncRepositoryImpl(
     private val nsdHelper: NsdHelper,
     private val socketManager: SyncSocketManager,
     private val messagesDao: MessagesDao,
+    private val personasDao: PersonasDao,
     private val syncData: SyncData
 ) : SyncRepository {
     private val scope = CoroutineScope(
@@ -191,7 +193,12 @@ class SyncRepositoryImpl(
             // Someone is requesting our data (Pull sync)
             updateDeviceStatusById(packet.requesterId)
             val messages = messagesDao.getAllMessages().first()
-            val backupData = BackupData(messages = messages, preferences = emptyMap())
+            val personas = personasDao.getAllPersonas().first()
+            val backupData = BackupData(
+                messages = messages,
+                preferences = emptyMap(),
+                personas = personas
+            )
             SyncPacket.DataUpdate(backupData)
         }
 
@@ -269,7 +276,12 @@ class SyncRepositoryImpl(
             ?: return Result.failure(SyncException(SyncErrorCode.DEVICE_NOT_FOUND))
         return try {
             val messages = messagesDao.getAllMessages().first()
-            val backupData = BackupData(messages = messages, preferences = emptyMap())
+            val personas = personasDao.getAllPersonas().first()
+            val backupData = BackupData(
+                messages = messages,
+                preferences = emptyMap(),
+                personas = personas
+            )
             val packet = SyncPacket.DataUpdate(backupData)
 
             val response = socketManager.sendPacketWithRetry(address, device.port, packet)

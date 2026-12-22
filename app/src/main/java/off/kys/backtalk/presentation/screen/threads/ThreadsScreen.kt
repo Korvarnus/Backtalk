@@ -39,6 +39,7 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import off.kys.backtalk.R
+import off.kys.backtalk.common.ThreadSort
 import off.kys.backtalk.presentation.components.HintTooltip
 import off.kys.backtalk.presentation.screen.personas.PersonaProfileScreen
 import off.kys.backtalk.presentation.screen.personas.PersonasScreen
@@ -46,7 +47,6 @@ import off.kys.backtalk.presentation.screen.personas.components.PersonaAvatar
 import off.kys.backtalk.presentation.screen.threads.components.CreatePostSheet
 import off.kys.backtalk.presentation.screen.threads.components.ThreadItem
 import off.kys.backtalk.presentation.state.threads.ThreadPersonaFilter
-import off.kys.backtalk.presentation.state.threads.ThreadSort
 import off.kys.backtalk.presentation.viewmodel.ThreadsViewModel
 import off.kys.backtalk.util.copyToClipboard
 import off.kys.backtalk.util.shareText

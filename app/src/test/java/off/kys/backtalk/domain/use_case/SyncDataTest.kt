@@ -7,7 +7,9 @@ import io.mockk.verify
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import off.kys.backtalk.data.local.dao.MessagesDao
+import off.kys.backtalk.data.local.dao.PersonasDao
 import off.kys.backtalk.data.local.entity.MessageEntity
+import off.kys.backtalk.data.local.entity.PersonaEntity
 import off.kys.backtalk.domain.model.BackupData
 import off.kys.backtalk.domain.model.MessageId
 import org.junit.Before
@@ -15,12 +17,14 @@ import org.junit.Test
 
 class SyncDataTest {
     private lateinit var messagesDao: MessagesDao
+    private lateinit var personasDao: PersonasDao
     private lateinit var syncData: SyncData
 
     @Before
     fun setUp() {
         messagesDao = mockk(relaxed = true)
-        syncData = SyncData(messagesDao)
+        personasDao = mockk(relaxed = true)
+        syncData = SyncData(messagesDao, personasDao)
     }
 
     private fun stubLocal(vararg messages: MessageEntity) {
@@ -105,5 +109,34 @@ class SyncDataTest {
 
         verify(exactly = 0) { messagesDao.getMessagesByIds(any()) }
         coVerify(exactly = 0) { messagesDao.insertMessages(any()) }
+        coVerify(exactly = 0) { personasDao.insertPersonas(any()) }
+    }
+
+    @Test
+    fun `sync inserts remote personas even when there are no messages`() = runBlocking {
+        val persona = PersonaEntity(id = "p1", name = "Ali", handle = "ali", createdAt = 100L)
+        syncData(BackupData(messages = emptyList(), preferences = emptyMap(), personas = listOf(persona)))
+
+        coVerify(exactly = 1) { personasDao.insertPersonas(listOf(persona)) }
+        verify(exactly = 0) { messagesDao.getMessagesByIds(any()) }
+        coVerify(exactly = 0) { messagesDao.insertMessages(any()) }
+    }
+
+    @Test
+    fun `sync inserts personas and keeps the author on synced messages`() = runBlocking {
+        val persona = PersonaEntity(id = "p1", name = "Ali", handle = "ali", createdAt = 100L)
+        val message = MessageEntity(
+            id = MessageId(1L),
+            text = "Hello",
+            timestamp = 1000L,
+            repliedToId = null,
+            personaId = persona.id
+        )
+        stubLocal()
+
+        syncData(BackupData(messages = listOf(message), preferences = emptyMap(), personas = listOf(persona)))
+
+        coVerify(exactly = 1) { personasDao.insertPersonas(listOf(persona)) }
+        coVerify(exactly = 1) { messagesDao.insertMessages(listOf(message)) }
     }
 }

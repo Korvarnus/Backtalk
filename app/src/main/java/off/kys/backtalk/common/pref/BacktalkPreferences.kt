@@ -11,6 +11,7 @@ import off.kys.backtalk.common.AppTimeFormat
 import off.kys.backtalk.common.ImageCompressionLevel
 import off.kys.backtalk.common.RepeatFrequency
 import off.kys.backtalk.common.ThemeMode
+import off.kys.backtalk.common.ThreadSort
 import off.kys.backtalk.common.pref.base.PreferenceItem
 import off.kys.backtalk.common.pref.model.BooleanPreferenceItem
 import off.kys.backtalk.common.pref.model.EnumPreferenceItem
@@ -196,6 +197,17 @@ class BacktalkPreferences(private val context: Context) {
     /** The ID of the persona currently authoring posts and replies, or null for the default self. */
     var activePersonaId by preference(StringPreferenceItem(prefs, KEY_ACTIVE_PERSONA_ID, null))
 
+    /** The saved feed ordering. */
+    var threadsSort by preference(
+        EnumPreferenceItem(prefs, KEY_THREADS_SORT, ThreadSort.NEWEST, ThreadSort::class.java)
+    )
+
+    /** The saved feed author filter: `all`, `self` or `persona:<id>`. */
+    var threadsPersonaFilter by preference(StringPreferenceItem(prefs, KEY_THREADS_PERSONA_FILTER, "all"))
+
+    /** The saved feed search query. */
+    var threadsQuery by preference(StringPreferenceItem(prefs, KEY_THREADS_QUERY, ""))
+
     // --- Compose State Device ID ---
     private val _deviceIdState = mutableStateOf(getOrCreateDeviceId())
 
@@ -276,6 +288,9 @@ class BacktalkPreferences(private val context: Context) {
         const val KEY_DEVICE_ID = "device_id"
         const val KEY_LAST_SEEN_CHANGELOG_VERSION = "last_seen_changelog_version"
         const val KEY_ACTIVE_PERSONA_ID = "active_persona_id"
+        const val KEY_THREADS_SORT = "threads_sort"
+        const val KEY_THREADS_PERSONA_FILTER = "threads_persona_filter"
+        const val KEY_THREADS_QUERY = "threads_query"
     }
 
     fun getExportablePreferences(): Map<String, String> {

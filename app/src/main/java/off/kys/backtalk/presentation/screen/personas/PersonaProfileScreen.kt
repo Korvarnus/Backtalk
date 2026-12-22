@@ -71,11 +71,11 @@ class PersonaProfileScreen(private val personaId: String?) : Screen {
         val state by viewModel.uiState
 
         val persona = state.personas.firstOrNull { it.id == personaId }
-        val threadsByRootId = remember(state.threads) {
-            state.threads.associateBy { it.root.id }
+        val threadsByRootId = remember(state.allThreads) {
+            state.allThreads.associateBy { it.root.id }
         }
-        val allMessages = remember(state.threads) {
-            state.threads.flatMap { listOf(it.root) + it.replies }
+        val allMessages = remember(state.allThreads) {
+            state.allThreads.flatMap { listOf(it.root) + it.replies }
         }
         val authored = remember(allMessages, personaId) {
             allMessages

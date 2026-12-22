@@ -143,7 +143,7 @@ private fun Module.repositoryModule() {
     single<MessagesRepository> { MessagesRepositoryImpl(get(), get()) }
     single<PersonaRepository> { PersonaRepositoryImpl(get()) }
     single<BackupRepository> { BackupRepositoryImpl(get()) }
-    single<SyncRepository> { SyncRepositoryImpl(get(), get(), get(), get(), get()) }
+    single<SyncRepository> { SyncRepositoryImpl(get(), get(), get(), get(), get(), get()) }
     single<ChangelogRepository> { ChangelogRepositoryImpl(androidContext()) }
     single<MediaRepository> { MediaRepositoryImpl(androidContext()) }
 }
@@ -168,9 +168,9 @@ private fun Module.useCaseModule() {
     single { CancelScheduledMessage(get(), get()) }
     single { CheckAppUpdate() }
     single { WipeAppData(androidContext(), get(), get(), get(), get(), get()) }
-    single { ExportBackup(get(), get(), get()) }
-    single { ImportBackup(get(), get(), get(), get()) }
-    single { SyncData(get()) }
+    single { ExportBackup(get(), get(), get(), get()) }
+    single { ImportBackup(get(), get(), get(), get(), get()) }
+    single { SyncData(get(), get()) }
     single {
         MessagesUseCases(
             getAllMessages = get(),
