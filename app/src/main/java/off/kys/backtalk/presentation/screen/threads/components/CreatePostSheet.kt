@@ -20,10 +20,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import off.kys.backtalk.R
 import off.kys.backtalk.data.local.entity.PersonaEntity
 import off.kys.backtalk.presentation.screen.personas.components.PersonaSelectorRow
+import off.kys.backtalk.util.MentionSuggestions
 
 /**
  * Bottom sheet used to publish a new post as the selected persona.
@@ -38,7 +40,7 @@ fun CreatePostSheet(
     onPost: (text: String, personaId: String?) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var text by remember { mutableStateOf("") }
+    var text by remember { mutableStateOf(TextFieldValue("")) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -63,6 +65,25 @@ fun CreatePostSheet(
                 onPersonaSelected = onPersonaSelected
             )
 
+            val mentionQuery = MentionSuggestions.activeMentionQuery(text.text, text.selection.start)
+            if (mentionQuery != null) {
+                MentionSuggestionRow(
+                    personas = personas,
+                    query = mentionQuery,
+                    onSelect = { persona ->
+                        val edit = MentionSuggestions.insertMention(
+                            text.text,
+                            text.selection.start,
+                            persona.handle
+                        )
+                        text = TextFieldValue(
+                            text = edit.text,
+                            selection = androidx.compose.ui.text.TextRange(edit.cursor)
+                        )
+                    }
+                )
+            }
+
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
@@ -75,10 +96,10 @@ fun CreatePostSheet(
 
             Button(
                 onClick = {
-                    onPost(text, selectedPersonaId)
+                    onPost(text.text, selectedPersonaId)
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = text.isNotBlank()
+                enabled = text.text.isNotBlank()
             ) {
                 Text(stringResource(R.string.threads_post_action))
             }

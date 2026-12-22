@@ -38,6 +38,7 @@ fun QuotedMessage(
     persona: PersonaEntity? = null,
     modifier: Modifier = Modifier,
     replyCount: Int = 0,
+    highlightQuery: String? = null,
     onClick: (() -> Unit)? = null,
     onMentionClick: ((String) -> Unit)? = null
 ) {
@@ -112,6 +113,7 @@ fun QuotedMessage(
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
+                    highlightQuery = highlightQuery,
                     onMentionClicked = { handle -> onMentionClick?.invoke(handle) }
                 )
             }

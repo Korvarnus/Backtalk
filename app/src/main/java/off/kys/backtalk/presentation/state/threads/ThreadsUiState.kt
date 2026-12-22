@@ -25,6 +25,7 @@ sealed interface ThreadPersonaFilter {
  * @property sort The ordering of the feed.
  * @property personaFilter The author filter of the feed.
  * @property query The text or #tag search query.
+ * @property hashtags Distinct hashtags present in the feed, without the leading `#`.
  */
 data class ThreadsUiState(
     val threads: PersistentList<Thread> = persistentListOf(),
@@ -33,5 +34,6 @@ data class ThreadsUiState(
     val activePersonaId: String? = null,
     val sort: ThreadSort = ThreadSort.NEWEST,
     val personaFilter: ThreadPersonaFilter = ThreadPersonaFilter.All,
-    val query: String = ""
+    val query: String = "",
+    val hashtags: PersistentList<String> = persistentListOf()
 )

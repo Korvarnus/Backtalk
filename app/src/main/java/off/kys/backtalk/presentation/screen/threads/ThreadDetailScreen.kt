@@ -140,6 +140,7 @@ class ThreadDetailScreen(val thread: Thread) : Screen {
                 getPersona = { message ->
                     state.personas.firstOrNull { it.id == message.personaId }
                 },
+                highlightQuery = state.query.trim().takeIf { it.isNotEmpty() },
                 onMentionClick = { handle ->
                     val target = state.personas.firstOrNull {
                         it.handle.equals(handle, ignoreCase = true)

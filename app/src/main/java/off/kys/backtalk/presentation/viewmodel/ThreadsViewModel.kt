@@ -20,6 +20,7 @@ import off.kys.backtalk.domain.repository.PersonaRepository
 import off.kys.backtalk.domain.use_case_bundle.MessagesUseCases
 import off.kys.backtalk.presentation.state.threads.ThreadPersonaFilter
 import off.kys.backtalk.presentation.state.threads.ThreadsUiState
+import off.kys.backtalk.util.ComposeTextParser
 
 /**
  * ViewModel for the single-user social feed: posts, personas and replies.
@@ -108,6 +109,15 @@ class ThreadsViewModel(
         updateFeed { it.copy(query = query) }
     }
 
+    /**
+     * Filters the feed by [tag]. Tapping the active tag again clears the query.
+     */
+    fun selectHashtag(tag: String) {
+        val tagQuery = "#$tag"
+        val next = if (_uiState.value.query.trim().equals(tagQuery, ignoreCase = true)) "" else tagQuery
+        setQuery(next)
+    }
+
     private fun updateFeed(transform: (ThreadsUiState) -> ThreadsUiState) {
         _uiState.value = transform(_uiState.value)
         applyFilters()
@@ -129,7 +139,21 @@ class ThreadsViewModel(
                     .thenByDescending { it.root.timestamp }
             )
         }
-        _uiState.value = state.copy(threads = sorted.toPersistentList())
+        val hashtags = state.allThreads
+            .asSequence()
+            .flatMap { sequenceOf(it.root) + it.replies.asSequence() }
+            .flatMap { message ->
+                ComposeTextParser.HASHTAG_REGEX
+                    .findAll(message.editedText ?: message.text)
+                    .map { match -> match.groupValues[1] }
+            }
+            .distinctBy { it.lowercase() }
+            .sortedBy { it.lowercase() }
+            .toList()
+        _uiState.value = state.copy(
+            threads = sorted.toPersistentList(),
+            hashtags = hashtags.toPersistentList()
+        )
     }
 
     /**

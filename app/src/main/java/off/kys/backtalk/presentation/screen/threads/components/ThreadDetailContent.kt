@@ -50,6 +50,7 @@ fun ThreadDetailContent(
     onReplyTo: (MessageEntity) -> Unit = {},
     getReplyCount: (MessageEntity) -> Int,
     getPersona: (MessageEntity) -> PersonaEntity? = { null },
+    highlightQuery: String? = null,
     onMentionClick: (String) -> Unit = {}
 ) {
     val allMessages = remember(thread) { listOf(thread.root) + thread.replies }
@@ -76,6 +77,7 @@ fun ThreadDetailContent(
                     onReplyTo = { onReplyTo(message) },
                     getReplyCount = getReplyCount,
                     getPersona = getPersona,
+                    highlightQuery = highlightQuery,
                     onMentionClick = onMentionClick
                 )
             } else {
@@ -94,6 +96,7 @@ fun ThreadDetailContent(
                     replyCount = getReplyCount(message),
                     onQuoteClick = onReplyClick,
                     onReplyTo = { onReplyTo(message) },
+                    highlightQuery = highlightQuery,
                     onMentionClick = onMentionClick
                 )
             }
@@ -113,6 +116,7 @@ private fun MainThreadItem(
     getReplyCount: (MessageEntity) -> Int,
     repliedTo: MessageEntity? = null,
     getPersona: (MessageEntity) -> PersonaEntity? = { null },
+    highlightQuery: String? = null,
     onMentionClick: (String) -> Unit = {}
 ) {
     val dateFormatter = LocalDateFormatter.current
@@ -148,6 +152,7 @@ private fun MainThreadItem(
                 text = textToCopyOrShare,
                 style = MaterialTheme.typography.headlineSmall,
                 lineHeight = MaterialTheme.typography.headlineSmall.lineHeight,
+                highlightQuery = highlightQuery,
                 onMentionClicked = onMentionClick
             )
         }
@@ -160,6 +165,7 @@ private fun MainThreadItem(
                 persona = getPersona(it),
                 modifier = Modifier.padding(top = 16.dp),
                 replyCount = getReplyCount(it),
+                highlightQuery = highlightQuery,
                 onClick = { onQuoteClick(it) },
                 onMentionClick = onMentionClick
             )
@@ -223,6 +229,7 @@ private fun ThreadMessageItem(
     replyCount: Int,
     onQuoteClick: (MessageEntity) -> Unit,
     onReplyTo: () -> Unit,
+    highlightQuery: String? = null,
     onMentionClick: (String) -> Unit = {}
 ) {
     val dateFormatter = LocalDateFormatter.current
@@ -281,6 +288,7 @@ private fun ThreadMessageItem(
                     text = textToCopyOrShare,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface,
+                    highlightQuery = highlightQuery,
                     onMentionClicked = onMentionClick
                 )
             }
@@ -293,6 +301,7 @@ private fun ThreadMessageItem(
                     persona = parentPersona,
                     modifier = Modifier.padding(top = 8.dp),
                     replyCount = parentReplyCount,
+                    highlightQuery = highlightQuery,
                     onClick = { onQuoteClick(it) },
                     onMentionClick = onMentionClick
                 )

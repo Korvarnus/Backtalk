@@ -37,6 +37,7 @@ fun ThreadItem(
     onThreadCopy: (String) -> Unit,
     onThreadShare: (String) -> Unit,
     modifier: Modifier = Modifier,
+    highlightQuery: String? = null,
     onQuoteClick: ((MessageEntity) -> Unit)? = null,
     getReplyCount: ((MessageEntity) -> Int)? = null,
     onPersonaClick: (() -> Unit)? = null,
@@ -97,6 +98,7 @@ fun ThreadItem(
                         style = MaterialTheme.typography.bodyLarge,
                         maxLines = 5,
                         overflow = TextOverflow.Ellipsis,
+                        highlightQuery = highlightQuery,
                         onMentionClicked = { handle -> onMentionClick?.invoke(handle) }
                     )
                 }
@@ -110,6 +112,7 @@ fun ThreadItem(
                         modifier = Modifier.padding(top = 12.dp),
                         replyCount = getReplyCount?.invoke(repliedTo) ?: 0,
                         onClick = onQuoteClick?.let { { it(repliedTo) } },
+                        highlightQuery = highlightQuery,
                         onMentionClick = onMentionClick
                     )
                 }

@@ -228,4 +228,25 @@ class ThreadsViewModelTest {
         viewModel.setQuery("günlük")
         assertEquals(listOf(MessageId(1)), viewModel.uiState.value.threads.map { it.root.id })
     }
+
+    @Test
+    fun `hashtags are collected from roots and replies and chips toggle the query`() {
+        createViewModel(
+            messages = listOf(
+                message(1, 1_000, "Günlük #yaz #Günlük"),
+                message(2, 2_000, "hello"),
+                message(3, 3_000, "reply #özel", parent = 2)
+            )
+        )
+
+        assertEquals(listOf("Günlük", "yaz", "özel"), viewModel.uiState.value.hashtags)
+
+        viewModel.selectHashtag("özel")
+        assertEquals("#özel", viewModel.uiState.value.query)
+        assertEquals(listOf(MessageId(2)), viewModel.uiState.value.threads.map { it.root.id })
+
+        viewModel.selectHashtag("özel")
+        assertEquals("", viewModel.uiState.value.query)
+        assertEquals(2, viewModel.uiState.value.threads.size)
+    }
 }

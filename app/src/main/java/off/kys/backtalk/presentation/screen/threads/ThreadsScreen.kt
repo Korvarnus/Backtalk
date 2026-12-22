@@ -190,6 +190,24 @@ class ThreadsScreen : Screen {
                     }
                 }
 
+                if (state.hashtags.isNotEmpty()) {
+                    LazyRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(state.hashtags, key = { "tag:$it" }) { tag ->
+                            FilterChip(
+                                selected = state.query.trim().equals("#$tag", ignoreCase = true),
+                                onClick = { viewModel.selectHashtag(tag) },
+                                label = { Text("#$tag", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            )
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(8.dp))
 
                 if (state.threads.isEmpty()) {
@@ -212,6 +230,7 @@ class ThreadsScreen : Screen {
                         items(state.threads, key = { it.root.id() }) { thread ->
                             ThreadItem(
                                 thread = thread,
+                                highlightQuery = state.query.trim().takeIf { it.isNotEmpty() },
                                 persona = state.personas.firstOrNull {
                                     it.id == thread.root.personaId
                                 },

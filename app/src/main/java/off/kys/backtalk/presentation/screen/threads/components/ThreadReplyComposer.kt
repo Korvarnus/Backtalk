@@ -23,6 +23,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import off.kys.backtalk.R
@@ -30,6 +32,7 @@ import off.kys.backtalk.data.local.entity.MessageEntity
 import off.kys.backtalk.data.local.entity.PersonaEntity
 import off.kys.backtalk.presentation.screen.personas.components.PersonaSelectorRow
 import off.kys.backtalk.presentation.screen.personas.components.personaDisplayName
+import off.kys.backtalk.util.MentionSuggestions
 
 /**
  * Bottom composer used to write a reply inside a thread.
@@ -45,7 +48,9 @@ fun ThreadReplyComposer(
     replyTargetPersona: PersonaEntity? = null,
     onCancelReply: () -> Unit = {}
 ) {
-    var text by rememberSaveable { mutableStateOf("") }
+    var text by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(""))
+    }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -104,6 +109,25 @@ fun ThreadReplyComposer(
                 onPersonaSelected = onPersonaSelected
             )
 
+            val mentionQuery = MentionSuggestions.activeMentionQuery(text.text, text.selection.start)
+            if (mentionQuery != null) {
+                MentionSuggestionRow(
+                    personas = personas,
+                    query = mentionQuery,
+                    onSelect = { persona ->
+                        val edit = MentionSuggestions.insertMention(
+                            text.text,
+                            text.selection.start,
+                            persona.handle
+                        )
+                        text = TextFieldValue(
+                            text = edit.text,
+                            selection = TextRange(edit.cursor)
+                        )
+                    }
+                )
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Bottom
@@ -119,15 +143,15 @@ fun ThreadReplyComposer(
                 Spacer(modifier = Modifier.width(6.dp))
                 IconButton(
                     onClick = {
-                        onSend(text, selectedPersonaId)
-                        text = ""
+                        onSend(text.text, selectedPersonaId)
+                        text = TextFieldValue("")
                     },
-                    enabled = text.isNotBlank()
+                    enabled = text.text.isNotBlank()
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.round_send_24),
                         contentDescription = stringResource(R.string.threads_reply_action),
-                        tint = if (text.isNotBlank()) MaterialTheme.colorScheme.primary
+                        tint = if (text.text.isNotBlank()) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.outline
                     )
                 }
