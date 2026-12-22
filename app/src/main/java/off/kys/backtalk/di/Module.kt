@@ -229,7 +229,7 @@ private fun Module.viewModelModule() {
             limits = get()
         )
     }
-    viewModel { RemindersViewModel(get()) }
+    viewModel { RemindersViewModel(get(), get(), get()) }
     viewModel { ChangelogViewModel(get()) }
     viewModel { SharedMediaViewModel(get(), get()) }
     viewModel { MediaPickerViewModel(get(), get()) }

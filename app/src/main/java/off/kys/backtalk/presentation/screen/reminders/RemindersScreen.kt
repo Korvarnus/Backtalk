@@ -58,6 +58,7 @@ import off.kys.backtalk.common.lock.LocalDateFormatter
 import off.kys.backtalk.data.local.entity.ScheduledMessageEntity
 import off.kys.backtalk.presentation.components.HintTooltip
 import off.kys.backtalk.presentation.screen.messages.components.MessageSchedulingDialogs
+import off.kys.backtalk.presentation.screen.personas.components.PersonaSelectorRow
 import off.kys.backtalk.presentation.status.SchedulingStage
 import off.kys.backtalk.presentation.viewmodel.RemindersViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -182,13 +183,20 @@ class RemindersScreen : Screen {
                 onDismissRequest = { showAddDialog = false },
                 title = { Text(stringResource(R.string.reminders_add)) },
                 text = {
-                    OutlinedTextField(
-                        value = addText,
-                        onValueChange = { addText = it },
-                        placeholder = { Text(stringResource(R.string.reminders_add_hint)) },
-                        maxLines = 4,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        PersonaSelectorRow(
+                            personas = state.personas,
+                            selectedPersonaId = state.activePersonaId,
+                            onPersonaSelected = viewModel::selectPersona
+                        )
+                        OutlinedTextField(
+                            value = addText,
+                            onValueChange = { addText = it },
+                            placeholder = { Text(stringResource(R.string.reminders_add_hint)) },
+                            maxLines = 4,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 },
                 confirmButton = {
                     TextButton(
@@ -220,7 +228,7 @@ class RemindersScreen : Screen {
                 }
             },
             onSchedule = { timestamp ->
-                viewModel.addReminder(addText, timestamp)
+                viewModel.addReminder(addText, timestamp, state.activePersonaId)
                 addText = ""
                 showAddDialog = false
             }
