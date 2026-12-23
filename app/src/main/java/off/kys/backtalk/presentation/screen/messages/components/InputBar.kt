@@ -154,8 +154,6 @@ fun InputBar(
     messageInput: String,
     replyingTo: MessageUiModel?,
     editingMessage: MessageUiModel?,
-    sharedImageUris: List<String> = emptyList(),
-    onCancelSharedImage: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -176,9 +174,7 @@ fun InputBar(
         modifier = modifier,
         state = state,
         onEvent = viewModel::onEvent,
-        effect = viewModel.effect,
-        sharedImageUris = sharedImageUris,
-        onCancelSharedImage = onCancelSharedImage
+        effect = viewModel.effect
     )
 }
 
@@ -193,8 +189,6 @@ fun StatelessInputBar(
     onEvent: (InputBarEvent) -> Unit,
     effect: SharedFlow<InputBarEffect>,
     modifier: Modifier = Modifier,
-    sharedImageUris: List<String> = emptyList(),
-    onCancelSharedImage: () -> Unit = {},
 ) {
     val statusController = LocalStatusController.current
     val haptic = LocalHapticFeedback.current
@@ -412,17 +406,6 @@ fun StatelessInputBar(
                     onCancelReply = onCancelReply,
                     onCancelEdit = onCancelEdit
                 )
-
-                AnimatedVisibility(
-                    visible = sharedImageUris.isNotEmpty(),
-                    enter = expandVertically(tween(220)) + fadeIn(tween(220)),
-                    exit = shrinkVertically(tween(180)) + fadeOut(tween(140))
-                ) {
-                    SharedImageHeader(
-                        uris = sharedImageUris,
-                        onCancel = onCancelSharedImage
-                    )
-                }
 
                 LinkPreviewSection(
                     text = state.textFieldState.text.toString(),
@@ -910,39 +893,6 @@ private fun ActionButtons(
                     modifier = Modifier.size(22.dp)
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun SharedImageHeader(uris: List<String>, onCancel: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(8.dp)
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
-            .padding(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.round_image_24),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(24.dp)
-        )
-        Text(
-            text = stringResource(R.string.chat_input_send_images, uris.size),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier
-                .padding(start = 8.dp)
-                .weight(1f)
-        )
-        IconButton(onClick = onCancel, modifier = Modifier.size(24.dp)) {
-            Icon(
-                painter = painterResource(R.drawable.round_close_24),
-                contentDescription = stringResource(R.string.common_cancel),
-                modifier = Modifier.size(16.dp)
-            )
         }
     }
 }

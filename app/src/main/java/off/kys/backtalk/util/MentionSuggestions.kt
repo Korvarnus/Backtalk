@@ -47,18 +47,16 @@ object MentionSuggestions {
 
     /**
      * Replaces the active `@query` at [cursor] with `@handle ` and returns the new text and cursor.
+     * An existing space right after the cursor is reused so the result has no double space.
      */
     fun insertMention(text: String, cursor: Int, handle: String): TextEdit {
         val end = cursor.coerceIn(0, text.length)
-        val query = activeMentionQuery(text, end).orEmpty()
-        val start = if (query.isNotEmpty() || (end > 0 && text[end - 1] == '@')) {
-            end - query.length - 1
-        } else {
-            end
-        }.coerceAtLeast(0)
+        val query = activeMentionQuery(text, end)
+        val start = if (query != null) end - query.length - 1 else end
+        val replaceEnd = if (end < text.length && text[end] == ' ') end + 1 else end
         val inserted = "@${handle.removePrefix("@")} "
         return TextEdit(
-            text = text.substring(0, start) + inserted + text.substring(end),
+            text = text.substring(0, start) + inserted + text.substring(replaceEnd),
             cursor = start + inserted.length
         )
     }

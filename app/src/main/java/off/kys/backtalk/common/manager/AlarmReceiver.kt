@@ -1,37 +1,43 @@
 package off.kys.backtalk.common.manager
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.os.Build
-import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import off.kys.backtalk.R
-import off.kys.backtalk.data.local.entity.MessageEntity
 import off.kys.backtalk.domain.model.MessageId
-import off.kys.backtalk.domain.repository.MessagesRepository
-import off.kys.backtalk.presentation.activity.MainActivity
+import off.kys.backtalk.domain.model.ReminderRepeat
+import off.kys.backtalk.domain.use_case.DeliverScheduledMessage
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
-private const val CHANNEL_ID = "scheduled_messages_channel"
-
 /**
- * Receiver that handles delivered scheduled messages.
+ * Receiver that delivers scheduled messages and handles reminder notification actions.
  */
 class AlarmReceiver : BroadcastReceiver(), KoinComponent {
 
-    private val repository: MessagesRepository by inject()
+    private val deliverScheduledMessage: DeliverScheduledMessage by inject()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onReceive(context: Context, intent: Intent) {
-        val messageIdValue = intent.getLongExtra("EXTRA_MESSAGE_ID", -1L)
+        when (intent.action) {
+            ACTION_SNOOZE -> {
+                handleSnooze(context, intent)
+                return
+            }
+            ACTION_COMPLETE -> {
+                handleComplete(context, intent)
+                return
+            }
+            ACTION_SNOOZE_ALARM -> {
+                handleSnoozeAlarm(context, intent)
+                return
+            }
+        }
+
+        val messageIdValue = intent.getLongExtra(EXTRA_MESSAGE_ID, -1L)
         if (messageIdValue == -1L) return
         val messageId = MessageId(messageIdValue)
 
@@ -40,67 +46,69 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
         val pendingResult = goAsync()
         scope.launch {
             try {
-                val scheduledMessage = repository.getScheduledMessageById(messageId)
-                    ?: return@launch
-
-                // Create real message from scheduled one
-                val messageEntity = MessageEntity(
-                    id = scheduledMessage.id,
-                    text = scheduledMessage.text,
-                    timestamp = System.currentTimeMillis(), // Delivery time
-                    repliedToId = scheduledMessage.repliedToId,
-                    isReminder = true,
-                    originalCreationTimestamp = scheduledMessage.creationTimestamp,
-                    scheduledTimestamp = scheduledMessage.scheduledTimestamp,
-                    mediaPath = scheduledMessage.mediaPath,
-                    mediaPaths = scheduledMessage.mediaPaths,
-                    mediaType = scheduledMessage.mediaType,
-                    personaId = scheduledMessage.personaId
+                val delivered = deliverScheduledMessage(messageId) ?: return@launch
+                ReminderNotifier(context).show(
+                    notificationId = notificationIdFor(messageId),
+                    text = delivered.message.text,
+                    repeatFrequency = delivered.repeatFrequency
                 )
-
-                // Insert into messages and delete from scheduled
-                repository.insertMessage(messageEntity)
-                repository.deleteScheduledMessageById(messageId)
-
-                // Show notification
-                showNotification(context, messageEntity.text)
             } finally {
                 pendingResult.finish()
             }
         }
     }
 
-    private fun showNotification(context: Context, text: String) {
-        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    private fun handleSnooze(context: Context, intent: Intent) {
+        val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, INVALID_NOTIFICATION_ID)
+        val text = intent.getStringExtra(EXTRA_NOTIFICATION_TEXT)
+        if (notificationId == INVALID_NOTIFICATION_ID || text == null) return
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                context.getString(R.string.chat_reminder_notification_channel),
-                NotificationManager.IMPORTANCE_HIGH
-            )
-            notificationManager.createNotificationChannel(channel)
-        }
+        val repeatFrequency = intent.getStringExtra(EXTRA_NOTIFICATION_REPEAT)
+            ?.let { name -> runCatching { ReminderRepeat.valueOf(name) }.getOrNull() }
 
-        val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            0,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        ReminderNotifier(context).cancel(notificationId)
+        AlarmScheduler(context).scheduleSnooze(
+            at = System.currentTimeMillis() + SNOOZE_DURATION_MS,
+            notificationId = notificationId,
+            text = text,
+            repeatFrequency = repeatFrequency
         )
+    }
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.round_send_24) // Replace with app icon if needed
-            .setContentTitle(context.getString(R.string.chat_reminder_notification_title))
-            .setContentText(text)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
-            .build()
+    private fun handleComplete(context: Context, intent: Intent) {
+        val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, INVALID_NOTIFICATION_ID)
+        if (notificationId == INVALID_NOTIFICATION_ID) return
 
-        notificationManager.notify(System.currentTimeMillis().toInt(), notification)
+        ReminderNotifier(context).cancel(notificationId)
+        AlarmScheduler(context).cancelSnooze(notificationId)
+    }
+
+    private fun handleSnoozeAlarm(context: Context, intent: Intent) {
+        val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, INVALID_NOTIFICATION_ID)
+        val text = intent.getStringExtra(EXTRA_NOTIFICATION_TEXT)
+        if (notificationId == INVALID_NOTIFICATION_ID || text == null) return
+
+        val repeatFrequency = intent.getStringExtra(EXTRA_NOTIFICATION_REPEAT)
+            ?.let { name -> runCatching { ReminderRepeat.valueOf(name) }.getOrNull() }
+
+        ReminderNotifier(context).show(notificationId, text, repeatFrequency)
+    }
+
+    companion object {
+        const val EXTRA_MESSAGE_ID = "EXTRA_MESSAGE_ID"
+        const val EXTRA_NOTIFICATION_ID = "EXTRA_NOTIFICATION_ID"
+        const val EXTRA_NOTIFICATION_TEXT = "EXTRA_NOTIFICATION_TEXT"
+        const val EXTRA_NOTIFICATION_REPEAT = "EXTRA_NOTIFICATION_REPEAT"
+
+        const val ACTION_SNOOZE = "off.kys.backtalk.action.SNOOZE_REMINDER"
+        const val ACTION_COMPLETE = "off.kys.backtalk.action.COMPLETE_REMINDER"
+        const val ACTION_SNOOZE_ALARM = "off.kys.backtalk.action.SNOOZE_REMINDER_ALARM"
+
+        const val SNOOZE_DURATION_MS = 10 * 60 * 1000L
+
+        private const val INVALID_NOTIFICATION_ID = Int.MIN_VALUE
+
+        fun notificationIdFor(id: MessageId): Int =
+            (id.value xor (id.value ushr 32)).toInt() and 0x7fffffff
     }
 }

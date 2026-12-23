@@ -1,6 +1,7 @@
 package off.kys.backtalk.di
 
 import androidx.room.Room
+import off.kys.backtalk.R
 import off.kys.backtalk.common.lock.AppLockManager
 import off.kys.backtalk.common.manager.AlarmScheduler
 import off.kys.backtalk.common.pref.BacktalkPreferences
@@ -19,6 +20,7 @@ import off.kys.backtalk.data.local.migrations.MIGRATION_7_8
 import off.kys.backtalk.data.local.migrations.MIGRATION_8_9
 import off.kys.backtalk.data.local.migrations.MIGRATION_9_10
 import off.kys.backtalk.data.local.migrations.MIGRATION_10_11
+import off.kys.backtalk.data.local.migrations.MIGRATION_11_12
 import off.kys.backtalk.data.repository.BackupRepositoryImpl
 import off.kys.backtalk.data.repository.ChangelogRepositoryImpl
 import off.kys.backtalk.data.repository.MediaRepositoryImpl
@@ -44,7 +46,9 @@ import off.kys.backtalk.domain.use_case.CancelScheduledMessage
 import off.kys.backtalk.domain.use_case.CheckAppUpdate
 import off.kys.backtalk.domain.use_case.CopyMessagesByIds
 import off.kys.backtalk.domain.use_case.DeleteMessageById
+import off.kys.backtalk.domain.use_case.DeliverScheduledMessage
 import off.kys.backtalk.domain.use_case.ExportBackup
+import off.kys.backtalk.domain.use_case.ExportJournalMarkdown
 import off.kys.backtalk.domain.use_case.GetAllMessages
 import off.kys.backtalk.domain.use_case.GetAllScheduledMessages
 import off.kys.backtalk.domain.use_case.GetMessageById
@@ -52,6 +56,7 @@ import off.kys.backtalk.domain.use_case.ImportBackup
 import off.kys.backtalk.domain.use_case.InsertMessage
 import off.kys.backtalk.domain.use_case.RemoveImageFromMessage
 import off.kys.backtalk.domain.use_case.RemoveImagesFromMessage
+import off.kys.backtalk.domain.use_case.SaveSharedContent
 import off.kys.backtalk.domain.use_case.ScheduleMessageUseCase
 import off.kys.backtalk.domain.use_case.SyncData
 import off.kys.backtalk.domain.use_case.TogglePinMessage
@@ -60,6 +65,7 @@ import off.kys.backtalk.domain.use_case_bundle.BackupUseCases
 import off.kys.backtalk.domain.use_case_bundle.MessagesUseCases
 import off.kys.backtalk.presentation.viewmodel.ChangelogViewModel
 import off.kys.backtalk.presentation.viewmodel.InputBarViewModel
+import off.kys.backtalk.presentation.viewmodel.JournalCalendarViewModel
 import off.kys.backtalk.presentation.viewmodel.MainViewModel
 import off.kys.backtalk.presentation.viewmodel.MediaPickerViewModel
 import off.kys.backtalk.presentation.viewmodel.MessagesViewModel
@@ -126,7 +132,8 @@ private fun Module.databaseModule() {
                 MIGRATION_7_8,
                 MIGRATION_8_9,
                 MIGRATION_9_10,
-                MIGRATION_10_11
+                MIGRATION_10_11,
+                MIGRATION_11_12
             )
             .build()
     }
@@ -163,6 +170,7 @@ private fun Module.useCaseModule() {
     single { DeleteMessageById(get()) }
     single { CopyMessagesByIds(get(), get()) }
     single { ScheduleMessageUseCase(get(), get()) }
+    single { DeliverScheduledMessage(get(), get()) }
     single { TogglePinMessage(get()) }
     single { RemoveImageFromMessage(get()) }
     single { RemoveImagesFromMessage(get()) }
@@ -171,7 +179,9 @@ private fun Module.useCaseModule() {
     single { CheckAppUpdate() }
     single { WipeAppData(androidContext(), get(), get(), get(), get(), get(), get()) }
     single { ExportBackup(get(), get(), get(), get()) }
+    single { ExportJournalMarkdown(get(), get(), get(), androidContext()) }
     single { ImportBackup(get(), get(), get(), get(), get()) }
+    single { SaveSharedContent(get(), get(), androidContext()) }
     single { SyncData(get(), get()) }
     single {
         MessagesUseCases(
@@ -191,6 +201,7 @@ private fun Module.useCaseModule() {
     single {
         BackupUseCases(
             exportBackup = get(),
+            exportJournal = get(),
             importBackup = get(),
             backupRepository = get()
         )
@@ -206,9 +217,9 @@ private fun Module.useCaseModule() {
 private fun Module.viewModelModule() {
     viewModel { MainViewModel(get(), get(), get()) }
     viewModel { MessagesViewModel(get(), get(), get(), androidApplication()) }
-    viewModel { ThreadsViewModel(get(), get(), get()) }
+    viewModel { ThreadsViewModel(get(), get(), get(), get()) }
     viewModel { PersonasViewModel(get(), get()) }
-    viewModel { SettingsViewModel(androidApplication(), get(), get(), get()) }
+    viewModel { SettingsViewModel(androidApplication(), get(), get(), get(), get()) }
     viewModel { SyncViewModel(get()) }
     viewModel { OnboardingViewModel(androidApplication(), get(), get()) }
     viewModel { StatisticsViewModel(get(), androidApplication()) }
@@ -232,6 +243,12 @@ private fun Module.viewModelModule() {
         )
     }
     viewModel { RemindersViewModel(get(), get(), get()) }
+    viewModel {
+        JournalCalendarViewModel(
+            repository = get(),
+            mediaFallback = androidContext().getString(R.string.statistics_on_this_day_media)
+        )
+    }
     viewModel { ChangelogViewModel(get()) }
     viewModel { SharedMediaViewModel(get(), get()) }
     viewModel { MediaPickerViewModel(get(), get()) }

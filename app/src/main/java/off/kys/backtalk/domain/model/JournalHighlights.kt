@@ -32,6 +32,17 @@ data class OnThisDaySummary(
 )
 
 /**
+ * Consecutive journaling days.
+ *
+ * @property current Active streak that ends today or yesterday.
+ * @property best Longest streak in the whole journal.
+ */
+data class JournalStreaks(
+    val current: Int = 0,
+    val best: Int = 0
+)
+
+/**
  * Pure calculations behind the weekly summary and "on this day" cards.
  */
 object JournalHighlights {
@@ -97,6 +108,45 @@ object JournalHighlights {
                 )
             }
         )
+    }
+
+    /**
+     * Calculates the current and best journaling streaks using calendar days in [zone].
+     */
+    fun streaks(
+        messages: List<MessageEntity>,
+        today: LocalDate,
+        zone: ZoneId = ZoneId.systemDefault()
+    ): JournalStreaks {
+        val days = messages.map { dateOf(it, zone) }.distinct().sorted()
+        if (days.isEmpty()) return JournalStreaks()
+
+        var best = 0
+        var run = 1
+        for (index in 1 until days.size) {
+            if (days[index] == days[index - 1].plusDays(1)) {
+                run++
+            } else {
+                best = maxOf(best, run)
+                run = 1
+            }
+        }
+        best = maxOf(best, run)
+
+        val activeDays = days.toSet()
+        val anchor = when {
+            today in activeDays -> today
+            today.minusDays(1) in activeDays -> today.minusDays(1)
+            else -> return JournalStreaks(current = 0, best = best)
+        }
+
+        var current = 0
+        var cursor = anchor
+        while (cursor in activeDays) {
+            current++
+            cursor = cursor.minusDays(1)
+        }
+        return JournalStreaks(current = current, best = best)
     }
 
     private fun dateOf(message: MessageEntity, zone: ZoneId): LocalDate =

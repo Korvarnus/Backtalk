@@ -14,6 +14,7 @@ data class MessagesActions(
     val onThreadsClick: () -> Unit = {},
     val onViewModeClick: (String) -> Unit = {},
     val onRemindersClick: () -> Unit = {},
+    val onCalendarClick: () -> Unit = {},
     val onStatisticsClick: () -> Unit = {},
     val onStopAudio: () -> Unit = {},
     val onScrollToMessage: (MessageId) -> Unit = {},

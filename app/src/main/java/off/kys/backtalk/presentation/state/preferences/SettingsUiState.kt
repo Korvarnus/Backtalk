@@ -7,6 +7,9 @@ import off.kys.backtalk.common.AppTimeFormat
 import off.kys.backtalk.common.ImageCompressionLevel
 import off.kys.backtalk.common.RepeatFrequency
 import off.kys.backtalk.common.ThemeMode
+import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.persistentListOf
+import off.kys.backtalk.data.local.entity.PersonaEntity
 
 /**
  * UI state for the Settings screen.
@@ -53,5 +56,6 @@ data class SettingsUiState(
     val showOldBackupWarning: Boolean = false,
     val lastSeenChangelogVersion: String = "",
     val isIgnoringBatteryOptimizations: Boolean = false,
-    val cacheSize: String = "0 B"
+    val cacheSize: String = "0 B",
+    val personas: PersistentList<PersonaEntity> = persistentListOf()
 )

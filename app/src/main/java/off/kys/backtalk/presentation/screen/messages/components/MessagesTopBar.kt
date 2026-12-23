@@ -523,6 +523,14 @@ private fun DefaultTopBar(
                             }
                         )
                         MenuOption(
+                            label = stringResource(R.string.journal_calendar_title),
+                            painter = painterResource(R.drawable.round_calendar_today_24),
+                            onClick = {
+                                showMenu = false
+                                actions.onCalendarClick()
+                            }
+                        )
+                        MenuOption(
                             label = stringResource(R.string.statistics_title),
                             painter = painterResource(R.drawable.round_insert_chart_outlined_24),
                             onClick = {

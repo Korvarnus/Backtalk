@@ -1,7 +1,6 @@
 package off.kys.backtalk.presentation.activity
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -11,7 +10,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.core.content.IntentCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -24,7 +22,6 @@ import off.kys.backtalk.common.lock.setBiometricContent
 import off.kys.backtalk.presentation.activity.components.AppLifecycleHandler
 import off.kys.backtalk.presentation.activity.components.MainView
 import off.kys.backtalk.presentation.event.MainUiEvent
-import off.kys.backtalk.presentation.event.MessagesUiEvent
 import off.kys.backtalk.presentation.screen.bug.BugScreen
 import off.kys.backtalk.presentation.viewmodel.MainViewModel
 import off.kys.backtalk.presentation.viewmodel.MessagesViewModel
@@ -42,7 +39,6 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleIntent(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -100,10 +96,9 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            LaunchedEffect(isCurrentlyUnlocked, lifecycleState, intent) {
+            LaunchedEffect(isCurrentlyUnlocked, lifecycleState) {
                 if (lifecycleState == Lifecycle.State.RESUMED) {
                     isAuthenticating = false
-                    handleIntent(intent)
                 }
                 if (preferences.lockEnabled && !isCurrentlyUnlocked && lifecycleState.isAtLeast(
                         Lifecycle.State.RESUMED
@@ -136,44 +131,5 @@ class MainActivity : AppCompatActivity() {
 
     fun checkForUpdates() {
         viewModel.onEvent(MainUiEvent.CheckUpdate(isManual = true))
-    }
-
-    private fun handleIntent(intent: Intent) {
-        when (intent.action) {
-            Intent.ACTION_SEND -> {
-                when {
-                    intent.type == "text/plain" -> {
-                        intent.getStringExtra(Intent.EXTRA_TEXT)?.let { sharedText ->
-                            messagesViewModel.onEvent(MessagesUiEvent.SetSharedText(sharedText))
-                            intent.action = null
-                        }
-                    }
-
-                    intent.type?.startsWith("image/") == true -> {
-                        IntentCompat.getParcelableExtra(
-                            intent,
-                            Intent.EXTRA_STREAM,
-                            Uri::class.java
-                        )?.let { uri ->
-                            messagesViewModel.onEvent(MessagesUiEvent.SetSharedImage(listOf(uri.toString())))
-                            intent.action = null
-                        }
-                    }
-                }
-            }
-
-            Intent.ACTION_SEND_MULTIPLE -> {
-                if (intent.type?.startsWith("image/") == true) {
-                    IntentCompat.getParcelableArrayListExtra(
-                        intent,
-                        Intent.EXTRA_STREAM,
-                        Uri::class.java
-                    )?.let { uris ->
-                        messagesViewModel.onEvent(MessagesUiEvent.SetSharedImage(uris.map { it.toString() }))
-                        intent.action = null
-                    }
-                }
-            }
-        }
     }
 }

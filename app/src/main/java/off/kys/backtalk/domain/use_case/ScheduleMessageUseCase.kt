@@ -3,6 +3,7 @@ package off.kys.backtalk.domain.use_case
 import off.kys.backtalk.common.manager.AlarmScheduler
 import off.kys.backtalk.data.local.entity.ScheduledMessageEntity
 import off.kys.backtalk.domain.model.MessageId
+import off.kys.backtalk.domain.model.ReminderRepeat
 import off.kys.backtalk.domain.repository.MessagesRepository
 
 /**
@@ -16,7 +17,8 @@ class ScheduleMessageUseCase(
         text: String,
         scheduledTime: Long,
         repliedToId: MessageId? = null,
-        personaId: String? = null
+        personaId: String? = null,
+        repeatFrequency: ReminderRepeat? = null
     ) {
         val scheduledMessage = ScheduledMessageEntity(
             id = MessageId.generate(),
@@ -24,7 +26,8 @@ class ScheduleMessageUseCase(
             creationTimestamp = System.currentTimeMillis(),
             scheduledTimestamp = scheduledTime,
             repliedToId = repliedToId,
-            personaId = personaId
+            personaId = personaId,
+            repeatFrequency = repeatFrequency
         )
         
         repository.insertScheduledMessage(scheduledMessage)

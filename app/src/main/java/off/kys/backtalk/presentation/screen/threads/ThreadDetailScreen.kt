@@ -1,5 +1,7 @@
 package off.kys.backtalk.presentation.screen.threads
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -17,6 +19,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -25,12 +29,18 @@ import androidx.compose.ui.res.stringResource
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import kotlinx.coroutines.launch
 import off.kys.backtalk.R
 import off.kys.backtalk.data.local.entity.MessageEntity
 import off.kys.backtalk.domain.model.Thread
 import off.kys.backtalk.presentation.components.HintTooltip
+import off.kys.backtalk.presentation.components.status_scaffold.LocalStatusController
+import off.kys.backtalk.presentation.components.status_scaffold.StatusMessage
+import off.kys.backtalk.presentation.components.status_scaffold.error
+import off.kys.backtalk.presentation.components.status_scaffold.info
 import off.kys.backtalk.presentation.screen.personas.PersonaProfileScreen
 import off.kys.backtalk.presentation.screen.threads.components.ThreadDetailContent
+import off.kys.backtalk.presentation.screen.threads.components.ThreadExportDialog
 import off.kys.backtalk.presentation.screen.threads.components.ThreadReplyComposer
 import off.kys.backtalk.presentation.viewmodel.ThreadsViewModel
 import off.kys.backtalk.util.AudioPlayer
@@ -39,7 +49,10 @@ import off.kys.backtalk.util.shareText
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
-class ThreadDetailScreen(val thread: Thread) : Screen {
+class ThreadDetailScreen(
+    val thread: Thread,
+    val highlightQuery: String? = null
+) : Screen {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
@@ -48,10 +61,14 @@ class ThreadDetailScreen(val thread: Thread) : Screen {
         val context = LocalContext.current
         val viewModel = koinViewModel<ThreadsViewModel>()
         val audioPlayer = koinInject<AudioPlayer>()
+        val statusController = LocalStatusController.current
+        val scope = rememberCoroutineScope()
         val state by viewModel.uiState
         val listState = rememberLazyListState()
         var scrollToLatestReply by remember { mutableStateOf(false) }
         var replyTarget by remember { mutableStateOf<MessageEntity?>(null) }
+        var showExportDialog by rememberSaveable { mutableStateOf(false) }
+        var includeMediaLinksInExport by rememberSaveable { mutableStateOf(false) }
 
         // Rebuild the thread from the latest messages so new replies appear immediately.
         val liveThread = remember(state.allThreads, thread.root.id) {
@@ -61,6 +78,24 @@ class ThreadDetailScreen(val thread: Thread) : Screen {
                 .firstOrNull { it.id == thread.root.id }
                 ?: thread.root
             viewModel.getSubThread(latestRoot)
+        }
+
+        val exportThreadLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.CreateDocument("text/markdown")
+        ) { uri ->
+            uri?.let { selectedUri ->
+                scope.launch {
+                    viewModel.exportThread(selectedUri, liveThread, includeMediaLinksInExport)
+                        .onSuccess {
+                            statusController.info(StatusMessage.Res(R.string.journal_export_success))
+                        }
+                        .onFailure { error ->
+                            statusController.error(
+                                error.message ?: context.getString(R.string.journal_export_failed)
+                            )
+                        }
+                }
+            }
         }
 
         DisposableEffect(Unit) {
@@ -86,6 +121,16 @@ class ThreadDetailScreen(val thread: Thread) : Screen {
                                 Icon(
                                     painter = painterResource(R.drawable.round_arrow_back_24),
                                     contentDescription = stringResource(R.string.common_back)
+                                )
+                            }
+                        }
+                    },
+                    actions = {
+                        HintTooltip(stringResource(R.string.journal_export_thread_action)) {
+                            IconButton(onClick = { showExportDialog = true }) {
+                                Icon(
+                                    painter = painterResource(R.drawable.round_file_download_24),
+                                    contentDescription = stringResource(R.string.journal_export_thread_action)
                                 )
                             }
                         }
@@ -129,7 +174,7 @@ class ThreadDetailScreen(val thread: Thread) : Screen {
                 },
                 onReplyClick = { message ->
                     val subThread = viewModel.getSubThread(message)
-                    navigator.push(ThreadDetailScreen(subThread))
+                    navigator.push(ThreadDetailScreen(subThread, highlightQuery))
                 },
                 onReplyTo = { message ->
                     replyTarget = message
@@ -140,7 +185,7 @@ class ThreadDetailScreen(val thread: Thread) : Screen {
                 getPersona = { message ->
                     state.personas.firstOrNull { it.id == message.personaId }
                 },
-                highlightQuery = state.query.trim().takeIf { it.isNotEmpty() },
+                highlightQuery = highlightQuery,
                 onMentionClick = { handle ->
                     val target = state.personas.firstOrNull {
                         it.handle.equals(handle, ignoreCase = true)
@@ -150,6 +195,20 @@ class ThreadDetailScreen(val thread: Thread) : Screen {
                         handle.equals("you", ignoreCase = true) ->
                             navigator.push(PersonaProfileScreen(null))
                     }
+                }
+            )
+        }
+
+        if (showExportDialog) {
+            ThreadExportDialog(
+                includeMediaLinks = includeMediaLinksInExport,
+                onIncludeMediaLinksChange = { includeMediaLinksInExport = it },
+                onDismiss = { showExportDialog = false },
+                onConfirm = {
+                    showExportDialog = false
+                    exportThreadLauncher.launch(
+                        "backtalk_thread_${liveThread.root.id.value}_${System.currentTimeMillis()}.md"
+                    )
                 }
             )
         }

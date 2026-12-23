@@ -207,26 +207,6 @@ sealed interface MessagesUiEvent {
     data object RefreshSettings : MessagesUiEvent
 
     /**
-     * UI event to set the shared text from an external intent.
-     */
-    data class SetSharedText(val text: String) : MessagesUiEvent
-
-    /**
-     * UI event to clear the shared text.
-     */
-    data object ClearSharedText : MessagesUiEvent
-
-    /**
-     * UI event to set the shared image(s) from an external intent.
-     */
-    data class SetSharedImage(val uris: List<String>) : MessagesUiEvent
-
-    /**
-     * UI event to clear the shared image(s).
-     */
-    data object ClearSharedImage : MessagesUiEvent
-
-    /**
      * UI event to show or hide the context menu for a message.
      */
     data class ShowMessageContextMenu(val message: MessageUiModel?) : MessagesUiEvent
@@ -245,6 +225,11 @@ sealed interface MessagesUiEvent {
      * UI event to undo the last deletion of messages.
      */
     data object UndoDeleteMessages : MessagesUiEvent
+
+    /**
+     * UI event to undo the last edit of a message.
+     */
+    data object UndoEditMessage : MessagesUiEvent
 
     /**
      * UI event to mark the swipe hint as shown.

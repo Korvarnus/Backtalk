@@ -1,10 +1,12 @@
 package off.kys.backtalk.presentation.viewmodel
 
+import android.net.Uri
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -13,10 +15,12 @@ import kotlin.math.pow
 import off.kys.backtalk.common.ThreadSort
 import off.kys.backtalk.common.pref.BacktalkPreferences
 import off.kys.backtalk.data.local.entity.MessageEntity
+import off.kys.backtalk.domain.model.JournalExportOptions
 import off.kys.backtalk.domain.model.MessageId
 import off.kys.backtalk.domain.model.Thread
 import off.kys.backtalk.domain.model.buildThread
 import off.kys.backtalk.domain.repository.PersonaRepository
+import off.kys.backtalk.domain.use_case.ExportJournalMarkdown
 import off.kys.backtalk.domain.use_case_bundle.MessagesUseCases
 import off.kys.backtalk.presentation.state.threads.ThreadPersonaFilter
 import off.kys.backtalk.presentation.state.threads.ThreadsUiState
@@ -28,7 +32,9 @@ import off.kys.backtalk.util.ComposeTextParser
 class ThreadsViewModel(
     private val useCases: MessagesUseCases,
     private val personaRepository: PersonaRepository,
-    private val preferences: BacktalkPreferences
+    private val preferences: BacktalkPreferences,
+    private val exportJournal: ExportJournalMarkdown,
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
 
     private val _uiState = mutableStateOf(ThreadsUiState())
@@ -54,7 +60,7 @@ class ThreadsViewModel(
         viewModelScope.launch {
             useCases.getAllMessages().collectLatest { messages ->
                 allMessages = messages
-                val grouped = withContext(Dispatchers.Default) {
+                val grouped = withContext(computeDispatcher) {
                     groupMessages(messages)
                 }
                 updateFeed { it.copy(allThreads = grouped.toPersistentList()) }
@@ -247,6 +253,21 @@ class ThreadsViewModel(
             )
         }
     }
+
+    /**
+     * Exports [thread] as Markdown to [uri], optionally including local media links.
+     */
+    suspend fun exportThread(
+        uri: Uri,
+        thread: Thread,
+        includeMediaLinks: Boolean = false
+    ): Result<Unit> = exportJournal(
+        uri,
+        JournalExportOptions(
+            threadRootId = thread.root.id,
+            includeMediaLinks = includeMediaLinks
+        )
+    )
 
     /**
      * Creates a focused thread starting from the given message, including all its descendants.

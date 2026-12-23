@@ -16,6 +16,7 @@ import off.kys.backtalk.common.pref.BacktalkPreferences
 import off.kys.backtalk.data.local.entity.PersonaEntity
 import off.kys.backtalk.data.local.entity.ScheduledMessageEntity
 import off.kys.backtalk.domain.model.MessageId
+import off.kys.backtalk.domain.model.ReminderRepeat
 import off.kys.backtalk.domain.repository.PersonaRepository
 import off.kys.backtalk.domain.use_case.CancelScheduledMessage
 import off.kys.backtalk.domain.use_case.GetAllScheduledMessages
@@ -126,7 +127,25 @@ class RemindersViewModelTest {
                 text = "Buy milk",
                 scheduledTime = 5_000L,
                 repliedToId = null,
-                personaId = ali.id
+                personaId = ali.id,
+                repeatFrequency = null
+            )
+        }
+    }
+
+    @Test
+    fun `addReminder passes the selected repeat frequency`() {
+        createViewModel()
+
+        viewModel.addReminder("Daily note", 6_000L, null, ReminderRepeat.DAILY)
+
+        coVerify(exactly = 1) {
+            scheduleMessage.invoke(
+                text = "Daily note",
+                scheduledTime = 6_000L,
+                repliedToId = null,
+                personaId = null,
+                repeatFrequency = ReminderRepeat.DAILY
             )
         }
     }
@@ -138,7 +157,7 @@ class RemindersViewModelTest {
         viewModel.addReminder("   ", 5_000L, ali.id)
 
         coVerify(exactly = 0) {
-            scheduleMessage.invoke(any(), any(), any(), any())
+            scheduleMessage.invoke(any(), any(), any(), any(), any())
         }
     }
 

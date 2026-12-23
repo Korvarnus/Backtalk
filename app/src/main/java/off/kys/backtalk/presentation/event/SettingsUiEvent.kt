@@ -7,6 +7,7 @@ import off.kys.backtalk.common.AppTimeFormat
 import off.kys.backtalk.common.ImageCompressionLevel
 import off.kys.backtalk.common.RepeatFrequency
 import off.kys.backtalk.common.ThemeMode
+import off.kys.backtalk.domain.model.JournalExportOptions
 
 /**
  * Represents the various user interactions and internal events occurring on the Settings screen
@@ -51,6 +52,10 @@ sealed class SettingsUiEvent {
     data object OnClearCache : SettingsUiEvent()
 
     data class ExportBackup(val uri: Uri, val password: String?) : SettingsUiEvent()
+    data class ExportJournal(
+        val uri: Uri,
+        val options: JournalExportOptions = JournalExportOptions()
+    ) : SettingsUiEvent()
     data class CheckBackupEncryption(val uri: Uri) : SettingsUiEvent()
     data class ImportBackup(val uri: Uri, val password: String?, val clearExisting: Boolean) : SettingsUiEvent()
     

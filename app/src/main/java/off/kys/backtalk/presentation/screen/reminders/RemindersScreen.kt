@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -21,6 +23,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
@@ -56,6 +59,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import off.kys.backtalk.R
 import off.kys.backtalk.common.lock.LocalDateFormatter
 import off.kys.backtalk.data.local.entity.ScheduledMessageEntity
+import off.kys.backtalk.domain.model.ReminderRepeat
 import off.kys.backtalk.presentation.components.HintTooltip
 import off.kys.backtalk.presentation.screen.messages.components.MessageSchedulingDialogs
 import off.kys.backtalk.presentation.screen.personas.components.PersonaSelectorRow
@@ -78,6 +82,8 @@ class RemindersScreen : Screen {
         val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
         var showAddDialog by rememberSaveable { mutableStateOf(false) }
         var addText by rememberSaveable { mutableStateOf("") }
+        var repeatFrequencyName by rememberSaveable { mutableStateOf("") }
+        val repeatFrequency = ReminderRepeat.entries.firstOrNull { it.name == repeatFrequencyName }
         var schedulingStage by remember { mutableStateOf(SchedulingStage.Hidden) }
         val datePickerState = rememberDatePickerState()
         val timePickerState = rememberTimePickerState()
@@ -196,6 +202,30 @@ class RemindersScreen : Screen {
                             maxLines = 4,
                             modifier = Modifier.fillMaxWidth()
                         )
+                        Text(
+                            text = stringResource(R.string.reminders_repeat_label),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = repeatFrequency == null,
+                                onClick = { repeatFrequencyName = "" },
+                                label = { Text(stringResource(R.string.reminders_repeat_none)) }
+                            )
+                            ReminderRepeat.entries.forEach { repeat ->
+                                FilterChip(
+                                    selected = repeatFrequency == repeat,
+                                    onClick = { repeatFrequencyName = repeat.name },
+                                    label = { Text(stringResource(repeat.titleResId)) }
+                                )
+                            }
+                        }
                     }
                 },
                 confirmButton = {
@@ -228,8 +258,9 @@ class RemindersScreen : Screen {
                 }
             },
             onSchedule = { timestamp ->
-                viewModel.addReminder(addText, timestamp, state.activePersonaId)
+                viewModel.addReminder(addText, timestamp, state.activePersonaId, repeatFrequency)
                 addText = ""
+                repeatFrequencyName = ""
                 showAddDialog = false
             }
         )
@@ -294,22 +325,36 @@ class RemindersScreen : Screen {
                 )
             },
             supportingContent = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                     modifier = Modifier.padding(top = 4.dp)
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.round_calendar_today_24),
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = formattedDate,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.round_calendar_today_24),
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = formattedDate,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    reminder.repeatFrequency?.let { repeat ->
+                        Text(
+                            text = stringResource(
+                                R.string.reminders_repeat_summary,
+                                stringResource(repeat.titleResId)
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             },
             trailingContent = {

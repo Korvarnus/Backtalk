@@ -20,9 +20,13 @@ import off.kys.backtalk.data.local.entity.MessageEntity
 import off.kys.backtalk.domain.model.MessageId
 import off.kys.backtalk.domain.repository.PersonaRepository
 import off.kys.backtalk.domain.use_case_bundle.MessagesUseCases
+import off.kys.backtalk.presentation.components.status_scaffold.ScaffoldStatus
 import off.kys.backtalk.presentation.event.MessagesUiEvent
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -195,6 +199,81 @@ class MessagesViewModelTest : KoinTest {
 
         // Then
         assertTrue(viewModel.uiState.value.selectedImagePaths.isEmpty())
+    }
+
+    @Test
+    fun `editing a message shows an undo bar and undo restores the original message`() {
+        // Given
+        val messageId = MessageId.generate()
+        val original = createMessageEntity(messageId, "original text")
+        givenStoredMessages(listOf(original))
+        val uiMessage = viewModel.uiState.value.messages.single()
+
+        // When
+        viewModel.onEvent(MessagesUiEvent.EditMessage(uiMessage))
+        viewModel.onEvent(MessagesUiEvent.SendMessage("edited text"))
+
+        // Then the edit is saved and the undo bar offers the previous version
+        val insertUseCase = useCases.insertMessage
+        coVerify(exactly = 1) {
+            insertUseCase(match {
+                it.id == messageId && it.editedText == "edited text" && it.editedAt != null
+            })
+        }
+        assertEquals(original, viewModel.uiState.value.recentlyEditedMessage)
+        assertNotNull(viewModel.uiState.value.scaffoldAction)
+        assertNull(viewModel.uiState.value.editingMessage)
+
+        // When
+        viewModel.onEvent(MessagesUiEvent.UndoEditMessage)
+
+        // Then
+        coVerify(exactly = 1) { insertUseCase(original) }
+        assertNull(viewModel.uiState.value.recentlyEditedMessage)
+        assertNull(viewModel.uiState.value.scaffoldMessage)
+        assertTrue(viewModel.uiState.value.scaffoldStatus == ScaffoldStatus.None)
+    }
+
+    @Test
+    fun `single message deletion shows an undo bar and undo restores it`() {
+        // Given
+        val messageId = MessageId.generate()
+        val message = createMessageEntity(messageId, "delete me")
+        givenStoredMessages(listOf(message))
+        val uiMessage = viewModel.uiState.value.messages.single()
+
+        // When
+        viewModel.onEvent(MessagesUiEvent.DeleteMessage(uiMessage))
+        assertTrue(viewModel.uiState.value.showDeleteConfirmation)
+        viewModel.onEvent(MessagesUiEvent.ConfirmDeleteSelected)
+
+        // Then
+        coVerify(exactly = 1) { useCases.deleteMessageById(messageId) }
+        assertEquals(listOf(message), viewModel.uiState.value.recentlyDeletedMessages)
+        assertNotNull(viewModel.uiState.value.scaffoldAction)
+
+        viewModel.onEvent(MessagesUiEvent.UndoDeleteMessages)
+
+        coVerify(exactly = 1) { useCases.insertMessage(message) }
+        assertTrue(viewModel.uiState.value.recentlyDeletedMessages.isEmpty())
+        assertNull(viewModel.uiState.value.scaffoldMessage)
+    }
+
+    @Test
+    fun `dismissing the undo bar drops the pending restore`() {
+        val messageId = MessageId.generate()
+        val message = createMessageEntity(messageId, "gone")
+        givenStoredMessages(listOf(message))
+
+        viewModel.onEvent(MessagesUiEvent.ToggleSelection(messageId))
+        viewModel.onEvent(MessagesUiEvent.ConfirmDeleteSelected)
+        assertTrue(viewModel.uiState.value.recentlyDeletedMessages.isNotEmpty())
+
+        viewModel.onEvent(MessagesUiEvent.DismissScaffoldMessage)
+        viewModel.onEvent(MessagesUiEvent.UndoDeleteMessages)
+
+        assertTrue(viewModel.uiState.value.recentlyDeletedMessages.isEmpty())
+        coVerify(exactly = 0) { useCases.insertMessage(any()) }
     }
 
     @Test

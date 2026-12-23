@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import off.kys.backtalk.common.pref.BacktalkPreferences
 import off.kys.backtalk.domain.model.MessageId
+import off.kys.backtalk.domain.model.ReminderRepeat
 import off.kys.backtalk.domain.repository.PersonaRepository
 import off.kys.backtalk.domain.use_case_bundle.MessagesUseCases
 import off.kys.backtalk.presentation.state.reminders.RemindersUiState
@@ -71,14 +72,20 @@ class RemindersViewModel(
     /**
      * Schedules a new reminder that will be delivered at [scheduledTime] as [personaId].
      */
-    fun addReminder(text: String, scheduledTime: Long, personaId: String?) {
+    fun addReminder(
+        text: String,
+        scheduledTime: Long,
+        personaId: String?,
+        repeatFrequency: ReminderRepeat? = null
+    ) {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return
         viewModelScope.launch {
             useCases.scheduleMessage(
                 text = trimmed,
                 scheduledTime = scheduledTime,
-                personaId = personaId
+                personaId = personaId,
+                repeatFrequency = repeatFrequency
             )
         }
     }

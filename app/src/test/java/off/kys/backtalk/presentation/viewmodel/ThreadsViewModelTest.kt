@@ -1,6 +1,9 @@
 package off.kys.backtalk.presentation.viewmodel
 
+import android.net.Uri
 import androidx.lifecycle.viewModelScope
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -8,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -15,13 +19,15 @@ import off.kys.backtalk.common.ThreadSort
 import off.kys.backtalk.common.pref.BacktalkPreferences
 import off.kys.backtalk.data.local.entity.MessageEntity
 import off.kys.backtalk.data.local.entity.PersonaEntity
+import off.kys.backtalk.domain.model.JournalExportOptions
 import off.kys.backtalk.domain.model.MessageId
 import off.kys.backtalk.domain.repository.PersonaRepository
+import off.kys.backtalk.domain.use_case.ExportJournalMarkdown
 import off.kys.backtalk.domain.use_case_bundle.MessagesUseCases
 import off.kys.backtalk.presentation.state.threads.ThreadPersonaFilter
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.fail
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -34,6 +40,7 @@ class ThreadsViewModelTest {
     private val useCases: MessagesUseCases = mockk(relaxed = true)
     private val personaRepository: PersonaRepository = mockk(relaxed = true)
     private val preferences: BacktalkPreferences = mockk(relaxed = true)
+    private val exportJournal: ExportJournalMarkdown = mockk(relaxed = true)
 
     private val hourMillis = 60 * 60 * 1000L
 
@@ -44,7 +51,8 @@ class ThreadsViewModelTest {
 
     @After
     fun tearDown() {
-        viewModel.viewModelScope.cancel()
+        if (::viewModel.isInitialized) viewModel.viewModelScope.cancel()
+        testDispatcher.scheduler.advanceUntilIdle()
         Dispatchers.resetMain()
     }
 
@@ -76,18 +84,19 @@ class ThreadsViewModelTest {
         every { useCases.getAllMessages() } returns flowOf(messages)
         every { personaRepository.getAllPersonas() } returns flowOf(personas)
 
-        viewModel = ThreadsViewModel(useCases, personaRepository, preferences)
+        viewModel = ThreadsViewModel(
+            useCases,
+            personaRepository,
+            preferences,
+            exportJournal,
+            testDispatcher
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
 
         val expectedRoots = messages.count { message ->
             message.repliedToId == null || messages.none { it.id == message.repliedToId }
         }
-        val deadline = System.currentTimeMillis() + 5_000
-        while (viewModel.uiState.value.allThreads.size != expectedRoots) {
-            if (System.currentTimeMillis() > deadline) {
-                fail("the view model never loaded $expectedRoots thread(s) into its state")
-            }
-            Thread.sleep(10)
-        }
+        assertEquals(expectedRoots, viewModel.uiState.value.allThreads.size)
         return viewModel
     }
 
@@ -248,5 +257,47 @@ class ThreadsViewModelTest {
         viewModel.selectHashtag("özel")
         assertEquals("", viewModel.uiState.value.query)
         assertEquals(2, viewModel.uiState.value.threads.size)
+    }
+
+    @Test
+    fun `export thread forwards only the thread and media option`() = runBlocking {
+        createViewModel(
+            messages = listOf(
+                message(1, 1_000, "root"),
+                message(2, 2_000, "reply", parent = 1),
+                message(3, 3_000, "other")
+            )
+        )
+        val uri: Uri = mockk()
+        coEvery { exportJournal(uri, any()) } returns Result.success(Unit)
+        val thread = viewModel.uiState.value.allThreads.single { it.root.id == MessageId(1) }
+
+        val result = viewModel.exportThread(uri, thread, includeMediaLinks = true)
+
+        assertTrue(result.isSuccess)
+        coVerify(exactly = 1) {
+            exportJournal(
+                uri,
+                JournalExportOptions(threadRootId = MessageId(1), includeMediaLinks = true)
+            )
+        }
+    }
+
+    @Test
+    fun `hashtag selection respects the active persona filter`() {
+        val ali = PersonaEntity(id = "p1", name = "Ali", handle = "ali", createdAt = 1)
+        createViewModel(
+            messages = listOf(
+                message(1, 1_000, "tag #yaz", personaId = ali.id),
+                message(2, 2_000, "tag #yaz")
+            ),
+            personas = listOf(ali)
+        )
+
+        viewModel.setPersonaFilter(ThreadPersonaFilter.Persona(ali.id))
+        viewModel.selectHashtag("yaz")
+
+        assertEquals("#yaz", viewModel.uiState.value.query)
+        assertEquals(listOf(MessageId(1)), viewModel.uiState.value.threads.map { it.root.id })
     }
 }

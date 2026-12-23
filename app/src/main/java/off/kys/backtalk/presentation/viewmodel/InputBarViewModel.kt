@@ -13,7 +13,6 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -125,8 +124,6 @@ class InputBarViewModel(
         is InputBarEvent.ChangeSchedulingStage -> _uiState.update { it.copy(schedulingStage = event.stage) }
         InputBarEvent.RequestExactAlarmPermission -> checkAndRequestExactAlarmPermission()
         InputBarEvent.DismissPermissionRationale -> _uiState.update { it.copy(showPermissionRationale = false) }
-        InputBarEvent.CancelSharedImage -> _uiState.update { it.copy(sharedImageUris = persistentListOf()) }
-        is InputBarEvent.SendSharedImages -> handleSendSharedImages(event.uris, event.caption)
         is InputBarEvent.ContentReceived -> handleContentReceived(event.transferableContent)
         InputBarEvent.EscapeMarkdown -> handleEscapeMarkdown()
         InputBarEvent.RefreshSettings -> {
@@ -288,11 +285,6 @@ class InputBarViewModel(
         _uiState.update { it.copy(schedulingStage = SchedulingStage.SelectingDate) }
     }
 
-    private fun handleSendSharedImages(uris: List<String>, caption: String) {
-        onSharedImageSendAction(uris, caption)
-        _uiState.update { it.copy(sharedImageUris = persistentListOf()) }
-    }
-
     private fun handleEscapeMarkdown() {
         val state = _uiState.value.textFieldState
         val currentText = state.text.toString()
@@ -361,7 +353,7 @@ class InputBarViewModel(
             }
 
             if (processedUris.isNotEmpty()) {
-                handleSendSharedImages(processedUris, "")
+                onSharedImageSendAction(processedUris, "")
             }
         }
     }

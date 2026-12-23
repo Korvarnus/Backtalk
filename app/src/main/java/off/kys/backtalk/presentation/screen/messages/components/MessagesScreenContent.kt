@@ -270,13 +270,10 @@ private fun BoxScope.MessageInputSection(
         messageInput = when {
             state.editingMessage != null -> state.editingMessage.editedText.orEmpty()
                 .ifEmpty { state.editingMessage.text }
-            state.sharedText != null -> state.sharedText
             else -> emptyString()
         },
         replyingTo = state.replyingTo,
-        editingMessage = state.editingMessage,
-        sharedImageUris = state.sharedImageUris,
-        onCancelSharedImage = { actions.onEvent(MessagesUiEvent.ClearSharedImage) }
+        editingMessage = state.editingMessage
     )
 }
 

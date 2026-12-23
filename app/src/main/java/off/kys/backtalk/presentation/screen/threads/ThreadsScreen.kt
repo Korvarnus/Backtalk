@@ -64,6 +64,7 @@ class ThreadsScreen : Screen {
         val navigator = LocalNavigator.currentOrThrow
         val viewModel = koinViewModel<ThreadsViewModel>()
         val state by viewModel.uiState
+        val highlightQuery = state.query.trim().takeIf { it.isNotEmpty() }
 
         var showCreatePost by remember { mutableStateOf(false) }
 
@@ -230,14 +231,16 @@ class ThreadsScreen : Screen {
                         items(state.threads, key = { it.root.id() }) { thread ->
                             ThreadItem(
                                 thread = thread,
-                                highlightQuery = state.query.trim().takeIf { it.isNotEmpty() },
+                                highlightQuery = highlightQuery,
                                 persona = state.personas.firstOrNull {
                                     it.id == thread.root.personaId
                                 },
                                 quotedPersona = state.personas.firstOrNull {
                                     it.id == thread.repliedTo?.personaId
                                 },
-                                onClick = { navigator.push(ThreadDetailScreen(thread)) },
+                                onClick = {
+                                    navigator.push(ThreadDetailScreen(thread, highlightQuery))
+                                },
                                 onThreadCopy = { text ->
                                     context.copyToClipboard(text)
                                 },
@@ -246,7 +249,7 @@ class ThreadsScreen : Screen {
                                 },
                                 onQuoteClick = { message ->
                                     val subThread = viewModel.getSubThread(message)
-                                    navigator.push(ThreadDetailScreen(subThread))
+                                    navigator.push(ThreadDetailScreen(subThread, highlightQuery))
                                 },
                                 getReplyCount = { message ->
                                     viewModel.getSubThread(message).size - 1

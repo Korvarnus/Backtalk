@@ -45,6 +45,7 @@ import off.kys.backtalk.common.lock.AppLockManager
 import off.kys.backtalk.common.lock.BiometricResult
 import off.kys.backtalk.common.lock.LocalAppLockManager
 import off.kys.backtalk.common.lock.rememberBiometricLauncher
+import off.kys.backtalk.domain.model.JournalExportOptions
 import off.kys.backtalk.presentation.components.status_scaffold.LocalStatusController
 import off.kys.backtalk.presentation.components.status_scaffold.StatusMessage
 import off.kys.backtalk.presentation.components.status_scaffold.error
@@ -99,6 +100,7 @@ fun SettingsScreenContent(
     }
 
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingJournalOptions by remember { mutableStateOf(JournalExportOptions()) }
     var isImporting by remember { mutableStateOf(false) }
     var devClickCount by remember { mutableIntStateOf(0) }
 
@@ -109,6 +111,12 @@ fun SettingsScreenContent(
             selectedUri = it
             activeDialog = SettingsDialog.Export
         }
+    }
+
+    val journalExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/markdown")
+    ) { uri ->
+        uri?.let { onEvent(SettingsUiEvent.ExportJournal(it, pendingJournalOptions)) }
     }
 
     val folderLauncher = rememberLauncherForActivityResult(
@@ -516,6 +524,17 @@ fun SettingsScreenContent(
                     color = MaterialTheme.colorScheme.outlineVariant
                 )
                 SettingsItem(
+                    label = stringResource(R.string.journal_export_item_title),
+                    supportingText = stringResource(R.string.journal_export_item_desc),
+                    icon = painterResource(R.drawable.round_description_24),
+                    onClick = { activeDialog = SettingsDialog.JournalExport }
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
+                SettingsItem(
                     label = stringResource(R.string.backup_import_title),
                     supportingText = stringResource(R.string.backup_import_desc),
                     icon = painterResource(R.drawable.round_reply_24),
@@ -812,6 +831,20 @@ fun SettingsScreenContent(
             )
         }
 
+        SettingsDialog.JournalExport -> {
+            JournalExportDialog(
+                personas = state.personas,
+                onDismiss = { activeDialog = null },
+                onConfirm = { options ->
+                    activeDialog = null
+                    pendingJournalOptions = options
+                    journalExportLauncher.launch(
+                        "backtalk_journal_${System.currentTimeMillis()}.md"
+                    )
+                }
+            )
+        }
+
         SettingsDialog.Export -> {
             ExportDialog(
                 onDismiss = {
@@ -998,6 +1031,7 @@ private sealed interface SettingsDialog {
     data object Theme : SettingsDialog
     data object Language : SettingsDialog
     data object Export : SettingsDialog
+    data object JournalExport : SettingsDialog
     data object ImportStrategy : SettingsDialog
     data object Password : SettingsDialog
     data object AutoExportInterval : SettingsDialog

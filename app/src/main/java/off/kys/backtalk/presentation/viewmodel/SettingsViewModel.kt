@@ -13,6 +13,7 @@ import androidx.core.net.toUri
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +27,8 @@ import off.kys.backtalk.common.ImageCompressionLevel
 import off.kys.backtalk.common.RepeatFrequency
 import off.kys.backtalk.common.ThemeMode
 import off.kys.backtalk.common.pref.BacktalkPreferences
+import off.kys.backtalk.domain.model.JournalExportOptions
+import off.kys.backtalk.domain.repository.PersonaRepository
 import off.kys.backtalk.domain.use_case.ImportBackup
 import off.kys.backtalk.domain.use_case.WipeAppData
 import off.kys.backtalk.domain.use_case_bundle.BackupUseCases
@@ -45,7 +48,8 @@ class SettingsViewModel(
     private val application: Application,
     private val preferences: BacktalkPreferences,
     private val backupUseCases: BackupUseCases,
-    private val wipeAppData: WipeAppData
+    private val wipeAppData: WipeAppData,
+    private val personaRepository: PersonaRepository
 ) : AndroidViewModel(application) {
 
     private val context: Context by lazy { application.applicationContext }
@@ -95,6 +99,15 @@ class SettingsViewModel(
 
     init {
         updateCacheSize()
+        loadPersonas()
+    }
+
+    private fun loadPersonas() {
+        viewModelScope.launch {
+            personaRepository.getAllPersonas().collect { personas ->
+                _state.update { it.copy(personas = personas.toPersistentList()) }
+            }
+        }
     }
 
     fun onEvent(event: SettingsUiEvent) = when (event) {
@@ -136,6 +149,7 @@ class SettingsViewModel(
         SettingsUiEvent.OnRefreshBatteryStatus -> onRefreshBatteryStatus()
         SettingsUiEvent.OnClearCache -> onClearCache()
         is SettingsUiEvent.ExportBackup -> exportBackup(event.uri, event.password)
+        is SettingsUiEvent.ExportJournal -> exportJournal(event.uri, event.options)
         is SettingsUiEvent.CheckBackupEncryption -> checkBackupEncryption(event.uri)
         is SettingsUiEvent.ImportBackup -> importBackup(
             event.uri,
@@ -402,7 +416,25 @@ class SettingsViewModel(
         }
     }
 
-    private fun exportBackup(uri: Uri, password: String?) {
+    private fun exportBackup(uri: Uri, password: String?) = runExport(
+        successMessage = R.string.backup_export_success,
+        failureMessage = R.string.backup_export_failed
+    ) {
+        backupUseCases.exportBackup(uri, password)
+    }
+
+    private fun exportJournal(uri: Uri, options: JournalExportOptions) = runExport(
+        successMessage = R.string.journal_export_success,
+        failureMessage = R.string.journal_export_failed
+    ) {
+        backupUseCases.exportJournal(uri, options)
+    }
+
+    private fun runExport(
+        successMessage: Int,
+        failureMessage: Int,
+        export: suspend () -> Result<Unit>
+    ) {
         viewModelScope.launch {
             _state.update {
                 it.copy(
@@ -411,12 +443,12 @@ class SettingsViewModel(
                     successMessage = null
                 )
             }
-            backupUseCases.exportBackup(uri, password)
+            export()
                 .onSuccess {
                     _state.update {
                         it.copy(
                             backupLoading = false,
-                            successMessage = context.getString(R.string.backup_export_success)
+                            successMessage = context.getString(successMessage)
                         )
                     }
                 }
@@ -424,8 +456,7 @@ class SettingsViewModel(
                     _state.update {
                         it.copy(
                             backupLoading = false,
-                            error = error.message
-                                ?: context.getString(R.string.backup_export_failed)
+                            error = error.message ?: context.getString(failureMessage)
                         )
                     }
                 }

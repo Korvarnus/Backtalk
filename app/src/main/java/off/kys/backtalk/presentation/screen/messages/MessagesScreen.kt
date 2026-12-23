@@ -18,6 +18,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import off.kys.backtalk.presentation.activity.MainActivity
 import off.kys.backtalk.presentation.event.InputBarEvent
 import off.kys.backtalk.presentation.event.MessagesUiEvent
+import off.kys.backtalk.presentation.screen.calendar.JournalCalendarScreen
 import off.kys.backtalk.presentation.screen.messages.components.MessagesScreenContent
 import off.kys.backtalk.presentation.screen.onboarding.OnboardingScreen
 import off.kys.backtalk.presentation.screen.preferences.SettingsScreen
@@ -60,6 +61,7 @@ class MessagesScreen : Screen {
                 onThreadsClick = { navigator += ThreadsScreen() },
                 onViewModeClick = { pluginId -> openViewMode(navigator, pluginId, null) },
                 onRemindersClick = { navigator += RemindersScreen() },
+                onCalendarClick = { navigator += JournalCalendarScreen() },
                 onStatisticsClick = { navigator += StatisticsScreen() },
                 onStopAudio = { audioPlayer.stop() },
                 onPinSelected = {

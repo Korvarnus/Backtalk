@@ -1,5 +1,6 @@
 package off.kys.backtalk.domain.use_case
 
+import android.app.Application
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -29,7 +30,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], application = Application::class)
 class WipeAppDataTest {
 
     private lateinit var context: Context

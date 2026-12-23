@@ -224,34 +224,6 @@ class MessagesViewModel(
                 }
             }
 
-            is MessagesUiEvent.SetSharedText -> {
-                _uiState.update {
-                    it.copy(
-                        sharedText = event.text,
-                        editingMessage = null,
-                        replyingTo = null
-                    )
-                }
-            }
-
-            MessagesUiEvent.ClearSharedText -> {
-                _uiState.update { it.copy(sharedText = null) }
-            }
-
-            is MessagesUiEvent.SetSharedImage -> {
-                _uiState.update {
-                    it.copy(
-                        sharedImageUris = event.uris.toPersistentList(),
-                        editingMessage = null,
-                        replyingTo = null
-                    )
-                }
-            }
-
-            MessagesUiEvent.ClearSharedImage -> {
-                _uiState.update { it.copy(sharedImageUris = persistentListOf()) }
-            }
-
             is MessagesUiEvent.ShowMessageContextMenu -> {
                 _uiState.update { it.copy(messageContextMenuEntity = event.message) }
             }
@@ -275,6 +247,8 @@ class MessagesViewModel(
             }
 
             MessagesUiEvent.UndoDeleteMessages -> undoDeleteMessages()
+
+            MessagesUiEvent.UndoEditMessage -> undoEditMessage()
 
             MessagesUiEvent.MarkSwipeHintShown -> {
                 preferences.swipeHintShown = true
@@ -447,7 +421,9 @@ class MessagesViewModel(
             it.copy(
                 scaffoldMessage = null,
                 scaffoldStatus = ScaffoldStatus.None,
-                scaffoldAction = null
+                scaffoldAction = null,
+                recentlyDeletedMessages = persistentListOf(),
+                recentlyEditedMessage = null
             )
         }
     }
@@ -629,6 +605,21 @@ class MessagesViewModel(
                         editedAt = System.currentTimeMillis()
                     )
                 )
+                _uiState.update {
+                    it.copy(
+                        recentlyEditedMessage = entity,
+                        recentlyDeletedMessages = persistentListOf()
+                    )
+                }
+                showScaffoldMessage(
+                    StatusMessage.Res(R.string.chat_message_edited),
+                    ScaffoldStatus.Info,
+                    action = StatusAction(
+                        label = application.getString(R.string.chat_undo),
+                        onClick = { onEvent(MessagesUiEvent.UndoEditMessage) }
+                    ),
+                    duration = 5000.milliseconds
+                )
             }
             updateEditingMessage(null)
             return
@@ -645,7 +636,7 @@ class MessagesViewModel(
                 )
             )
             WorkScheduler.scheduleReminders(application, preferences, forceReplace = true)
-            _uiState.update { it.copy(shouldScrollToBottom = true, sharedText = null) }
+            _uiState.update { it.copy(shouldScrollToBottom = true) }
         }
         updateReply(null)
     }
@@ -683,7 +674,12 @@ class MessagesViewModel(
             val entities = messagesToDelete.mapNotNull { useCases.getMessageById(it.id) }
 
             if (entities.isNotEmpty()) {
-                _uiState.update { it.copy(recentlyDeletedMessages = entities.toPersistentList()) }
+                _uiState.update {
+                    it.copy(
+                        recentlyDeletedMessages = entities.toPersistentList(),
+                        recentlyEditedMessage = null
+                    )
+                }
 
                 ids.forEach { id ->
                     val message = messages.find { it.id == id }
@@ -693,7 +689,10 @@ class MessagesViewModel(
                 }
 
                 showScaffoldMessage(
-                    StatusMessage.Res(R.string.chat_messages_deleted),
+                    StatusMessage.Res(
+                        if (entities.size == 1) R.string.chat_message_deleted
+                        else R.string.chat_messages_deleted
+                    ),
                     ScaffoldStatus.Info,
                     action = StatusAction(
                         label = application.getString(R.string.chat_undo),
@@ -718,6 +717,16 @@ class MessagesViewModel(
                 useCases.insertMessage(entity)
             }
             _uiState.update { it.copy(recentlyDeletedMessages = persistentListOf()) }
+            dismissScaffoldMessage()
+        }
+    }
+
+    private fun undoEditMessage() {
+        val original = _uiState.value.recentlyEditedMessage ?: return
+
+        viewModelScope.launch {
+            useCases.insertMessage(original)
+            _uiState.update { it.copy(recentlyEditedMessage = null) }
             dismissScaffoldMessage()
         }
     }

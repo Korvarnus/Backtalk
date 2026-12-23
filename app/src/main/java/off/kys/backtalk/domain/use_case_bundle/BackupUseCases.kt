@@ -3,6 +3,7 @@ package off.kys.backtalk.domain.use_case_bundle
 import android.net.Uri
 import off.kys.backtalk.domain.repository.BackupRepository
 import off.kys.backtalk.domain.use_case.ExportBackup
+import off.kys.backtalk.domain.use_case.ExportJournalMarkdown
 import off.kys.backtalk.domain.use_case.ImportBackup
 
 /**
@@ -11,6 +12,7 @@ import off.kys.backtalk.domain.use_case.ImportBackup
 data class BackupUseCases(
     private val backupRepository: BackupRepository,
     val exportBackup: ExportBackup,
+    val exportJournal: ExportJournalMarkdown,
     val importBackup: ImportBackup
 ) {
     suspend fun isEncrypted(uri: Uri): Result<Boolean> = backupRepository.isEncrypted(uri)

@@ -18,7 +18,7 @@ import off.kys.backtalk.data.local.entity.ScheduledMessageEntity
  */
 @Database(
     entities = [MessageEntity::class, ScheduledMessageEntity::class, PersonaEntity::class],
-    version = 11,
+    version = 12,
     exportSchema = true
 )
 @TypeConverters(Converters::class)

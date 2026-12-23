@@ -8,11 +8,12 @@ import android.os.Build
 import android.util.Log
 import off.kys.backtalk.data.local.entity.ScheduledMessageEntity
 import off.kys.backtalk.domain.model.MessageId
+import off.kys.backtalk.domain.model.ReminderRepeat
 
 private const val TAG = "AlarmScheduler"
 
 /**
- * Manages scheduling and canceling alarms for scheduled messages.
+ * Manages scheduling and canceling alarms for scheduled messages and snoozed notifications.
  */
 class AlarmScheduler(private val context: Context) {
 
@@ -23,7 +24,7 @@ class AlarmScheduler(private val context: Context) {
      */
     fun schedule(scheduledMessage: ScheduledMessageEntity) {
         val intent = Intent(context, AlarmReceiver::class.java).apply {
-            putExtra("EXTRA_MESSAGE_ID", scheduledMessage.id.value)
+            putExtra(AlarmReceiver.EXTRA_MESSAGE_ID, scheduledMessage.id.value)
         }
 
         val pendingIntent = PendingIntent.getBroadcast(
@@ -33,30 +34,49 @@ class AlarmScheduler(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val time = scheduledMessage.scheduledTimestamp
+        setAlarm(scheduledMessage.scheduledTimestamp, pendingIntent)
+    }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (alarmManager.canScheduleExactAlarms()) {
-                alarmManager.setExactAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    time,
-                    pendingIntent
-                )
-            } else {
-                Log.w(TAG, "Cannot schedule exact alarm: permission not granted")
-                alarmManager.setAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    time,
-                    pendingIntent
-                )
+    /**
+     * Schedules a notification-only alarm after the user snoozed a reminder notification.
+     */
+    fun scheduleSnooze(
+        at: Long,
+        notificationId: Int,
+        text: String,
+        repeatFrequency: ReminderRepeat?
+    ) {
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            action = AlarmReceiver.ACTION_SNOOZE_ALARM
+            putExtra(AlarmReceiver.EXTRA_NOTIFICATION_ID, notificationId)
+            putExtra(AlarmReceiver.EXTRA_NOTIFICATION_TEXT, text)
+            repeatFrequency?.let {
+                putExtra(AlarmReceiver.EXTRA_NOTIFICATION_REPEAT, it.name)
             }
-        } else {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                time,
-                pendingIntent
-            )
         }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            notificationId,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        setAlarm(at, pendingIntent)
+    }
+
+    /**
+     * Cancels a pending snoozed notification alarm for [notificationId].
+     */
+    fun cancelSnooze(notificationId: Int) {
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            action = AlarmReceiver.ACTION_SNOOZE_ALARM
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            notificationId,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        alarmManager.cancel(pendingIntent)
     }
 
     /**
@@ -80,5 +100,30 @@ class AlarmScheduler(private val context: Context) {
         alarmManager.canScheduleExactAlarms()
     } else {
         true
+    }
+
+    private fun setAlarm(time: Long, pendingIntent: PendingIntent) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (alarmManager.canScheduleExactAlarms()) {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    time,
+                    pendingIntent
+                )
+            } else {
+                Log.w(TAG, "Cannot schedule exact alarm: permission not granted")
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    time,
+                    pendingIntent
+                )
+            }
+        } else {
+            alarmManager.setExactAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                time,
+                pendingIntent
+            )
+        }
     }
 }

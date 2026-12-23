@@ -27,7 +27,6 @@ data class InputBarUiState(
     val showTapHint: Boolean = false,
     val schedulingStage: SchedulingStage = SchedulingStage.Hidden,
     val showPermissionRationale: Boolean = false,
-    val sharedImageUris: PersistentList<String> = persistentListOf(),
     val linkPreviewEnabled: Boolean = true,
     val isHapticFeedbackEnabled: Boolean = true,
     val sendWithEnter: Boolean = false,

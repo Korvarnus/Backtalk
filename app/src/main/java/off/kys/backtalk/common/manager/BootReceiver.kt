@@ -28,10 +28,24 @@ class BootReceiver : BroadcastReceiver(), KoinComponent {
         val pendingResult = goAsync()
         scope.launch {
             try {
-                val scheduledMessages = repository.getAllScheduledMessagesSync()
-                scheduledMessages.forEach {
-                    if (it.scheduledTimestamp > System.currentTimeMillis()) {
-                        alarmScheduler.schedule(it)
+                val now = System.currentTimeMillis()
+                repository.getAllScheduledMessagesSync().forEach { scheduled ->
+                    val repeat = scheduled.repeatFrequency
+                    val updated = if (repeat != null && scheduled.scheduledTimestamp <= now) {
+                        scheduled.copy(
+                            scheduledTimestamp = repeat.nextTimestampAfter(
+                                previousTimestamp = scheduled.scheduledTimestamp,
+                                now = now
+                            )
+                        )
+                    } else {
+                        scheduled
+                    }
+                    if (updated != scheduled) {
+                        repository.insertScheduledMessage(updated)
+                    }
+                    if (updated.scheduledTimestamp > now) {
+                        alarmScheduler.schedule(updated)
                     }
                 }
             } finally {

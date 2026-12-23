@@ -6,6 +6,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import kotlinx.serialization.Serializable
 import off.kys.backtalk.domain.model.MessageId
+import off.kys.backtalk.domain.model.ReminderRepeat
 
 /**
  * Represents a message that is scheduled to be sent in the future.
@@ -16,6 +17,7 @@ import off.kys.backtalk.domain.model.MessageId
  * @property scheduledTimestamp The time the message is intended to be delivered.
  * @property repliedToId The ID of the message this message is replying to, or null.
  * @property personaId The ID of the persona that authored this message, or null for the default self.
+ * @property repeatFrequency How often the reminder repeats, or null for a one-time reminder.
  */
 @Keep
 @Serializable
@@ -31,6 +33,7 @@ data class ScheduledMessageEntity(
     val mediaPath: String? = null,
     val mediaPaths: List<String>? = null,
     val mediaType: String? = null,
-    val personaId: String? = null
+    val personaId: String? = null,
+    val repeatFrequency: ReminderRepeat? = null
 ) : java.io.Serializable
 

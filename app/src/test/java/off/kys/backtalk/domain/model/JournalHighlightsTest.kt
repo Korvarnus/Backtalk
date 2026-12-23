@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.time.ZoneId
 
 class JournalHighlightsTest {
 
@@ -90,5 +91,76 @@ class JournalHighlightsTest {
 
         assertEquals(0, summary.messageCount)
         assertEquals(emptyList<OnThisDayItem>(), summary.items)
+    }
+
+    @Test
+    fun `streaks count the active run ending today and the best run in history`() {
+        val messages = listOf(
+            message(1, today, "today a"),
+            message(2, today, "today b"),
+            message(3, today.minusDays(1), "yesterday"),
+            message(4, today.minusDays(2), "two days ago"),
+            message(5, today.minusDays(10), "old run 1"),
+            message(6, today.minusDays(9), "old run 2"),
+            message(7, today.minusDays(8), "old run 3"),
+            message(8, today.minusDays(7), "old run 4")
+        )
+
+        val streaks = JournalHighlights.streaks(messages, today, zone)
+
+        assertEquals(3, streaks.current)
+        assertEquals(4, streaks.best)
+    }
+
+    @Test
+    fun `current streak still counts when the run ends yesterday`() {
+        val messages = listOf(
+            message(1, today.minusDays(1), "yesterday"),
+            message(2, today.minusDays(2), "two days ago"),
+            message(3, today.minusDays(3), "three days ago")
+        )
+
+        val streaks = JournalHighlights.streaks(messages, today, zone)
+
+        assertEquals(3, streaks.current)
+        assertEquals(3, streaks.best)
+    }
+
+    @Test
+    fun `current streak is zero when the last entry is older than yesterday`() {
+        val messages = listOf(
+            message(1, today.minusDays(3), "three days ago"),
+            message(2, today.minusDays(4), "four days ago")
+        )
+
+        val streaks = JournalHighlights.streaks(messages, today, zone)
+
+        assertEquals(0, streaks.current)
+        assertEquals(2, streaks.best)
+    }
+
+    @Test
+    fun `streaks are empty for an empty journal`() {
+        val streaks = JournalHighlights.streaks(emptyList(), today, zone)
+
+        assertEquals(0, streaks.current)
+        assertEquals(0, streaks.best)
+    }
+
+    @Test
+    fun `streak dates follow the given time zone`() {
+        val message = MessageEntity(
+            id = MessageId(1),
+            text = "late night",
+            timestamp = LocalDate.of(2026, 6, 15)
+                .atTime(23, 30)
+                .toInstant(ZoneOffset.UTC)
+                .toEpochMilli(),
+            repliedToId = null
+        )
+        val plusThree = ZoneId.of("UTC+03:00")
+
+        assertEquals(1, JournalHighlights.streaks(listOf(message), LocalDate.of(2026, 6, 16), plusThree).current)
+        assertEquals(0, JournalHighlights.streaks(listOf(message), LocalDate.of(2026, 6, 15), plusThree).current)
     }
 }

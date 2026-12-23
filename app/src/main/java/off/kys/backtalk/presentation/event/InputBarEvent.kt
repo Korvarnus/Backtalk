@@ -32,8 +32,6 @@ sealed interface InputBarEvent {
     data object DismissPermissionRationale : InputBarEvent
 
     // Media & Rich Content
-    data object CancelSharedImage : InputBarEvent
-    data class SendSharedImages(val uris: List<String>, val caption: String) : InputBarEvent
     data class ContentReceived @OptIn(ExperimentalFoundationApi::class) constructor(
         val transferableContent: TransferableContent
     ) : InputBarEvent
