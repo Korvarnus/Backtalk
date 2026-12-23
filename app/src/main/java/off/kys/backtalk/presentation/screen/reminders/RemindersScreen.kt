@@ -40,6 +40,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -82,8 +83,8 @@ class RemindersScreen : Screen {
         val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
         var showAddDialog by rememberSaveable { mutableStateOf(false) }
         var addText by rememberSaveable { mutableStateOf("") }
-        var repeatFrequencyName by rememberSaveable { mutableStateOf("") }
-        val repeatFrequency = ReminderRepeat.entries.firstOrNull { it.name == repeatFrequencyName }
+        var repeatIndex by rememberSaveable { mutableIntStateOf(-1) }
+        val repeatFrequency = ReminderRepeat.entries.getOrNull(repeatIndex)
         var schedulingStage by remember { mutableStateOf(SchedulingStage.Hidden) }
         val datePickerState = rememberDatePickerState()
         val timePickerState = rememberTimePickerState()
@@ -215,13 +216,13 @@ class RemindersScreen : Screen {
                         ) {
                             FilterChip(
                                 selected = repeatFrequency == null,
-                                onClick = { repeatFrequencyName = "" },
+                                onClick = { repeatIndex = -1 },
                                 label = { Text(stringResource(R.string.reminders_repeat_none)) }
                             )
-                            ReminderRepeat.entries.forEach { repeat ->
+                            ReminderRepeat.entries.forEachIndexed { index, repeat ->
                                 FilterChip(
                                     selected = repeatFrequency == repeat,
-                                    onClick = { repeatFrequencyName = repeat.name },
+                                    onClick = { repeatIndex = index },
                                     label = { Text(stringResource(repeat.titleResId)) }
                                 )
                             }
@@ -260,7 +261,7 @@ class RemindersScreen : Screen {
             onSchedule = { timestamp ->
                 viewModel.addReminder(addText, timestamp, state.activePersonaId, repeatFrequency)
                 addText = ""
-                repeatFrequencyName = ""
+                repeatIndex = -1
                 showAddDialog = false
             }
         )

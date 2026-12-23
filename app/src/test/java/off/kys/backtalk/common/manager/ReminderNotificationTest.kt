@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
+import off.kys.backtalk.data.local.entity.ScheduledMessageEntity
 import off.kys.backtalk.domain.model.MessageId
 import off.kys.backtalk.domain.model.ReminderRepeat
 import org.junit.Assert.assertEquals
@@ -162,6 +163,39 @@ class ReminderNotificationTest {
         assertTrue(
             shadowOf(alarmManager).scheduledAlarms.none {
                 shadowOf(it.operation).savedIntent.action == AlarmReceiver.ACTION_SNOOZE_ALARM
+            }
+        )
+    }
+
+    @Test
+    fun `canceling a scheduled reminder removes its notification and snooze alarm`() {
+        val id = MessageId(777)
+        val notificationId = AlarmReceiver.notificationIdFor(id)
+        val scheduler = AlarmScheduler(context)
+        scheduler.schedule(
+            ScheduledMessageEntity(
+                id = id,
+                text = "Cancel me",
+                creationTimestamp = 1_000L,
+                scheduledTimestamp = System.currentTimeMillis() + 60_000L
+            )
+        )
+        scheduler.scheduleSnooze(
+            at = System.currentTimeMillis() + AlarmReceiver.SNOOZE_DURATION_MS,
+            notificationId = notificationId,
+            text = "Cancel me",
+            repeatFrequency = ReminderRepeat.DAILY
+        )
+        notifier.show(notificationId, "Cancel me", ReminderRepeat.DAILY)
+
+        scheduler.cancel(id)
+
+        assertNull(shadowOf(notificationManager).getNotification(notificationId))
+        assertTrue(
+            shadowOf(alarmManager).scheduledAlarms.none { alarm ->
+                val intent = shadowOf(alarm.operation).savedIntent
+                intent.action == AlarmReceiver.ACTION_SNOOZE_ALARM ||
+                    intent.getLongExtra(AlarmReceiver.EXTRA_MESSAGE_ID, -1L) == id.value
             }
         )
     }

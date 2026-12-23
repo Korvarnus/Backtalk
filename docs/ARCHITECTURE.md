@@ -57,22 +57,23 @@ Kurallar:
 | `domain/use_case/` | Tek işlik use case'ler (`InsertMessage`, `TogglePinMessage`, ...). |
 | `domain/use_case_bundle/` | ViewModel'e toplu verilen use case grupları (`MessagesUseCases`, `BackupUseCases`). |
 | `plugin/` | Lua (LuaJ) tabanlı görünüm modu altyapısı: `model/` (manifest ve görünüm belgesi), `engine/` (kum havuzlu Lua çalıştırıcı, modül önbelleği, süre ölçümü), `registry/` (paket içe aktarma, etkin modlar, seçenek deposu), `mapper/` (mesaj DTO eşleme). |
-| `presentation/activity/` | `MainActivity`, `MainView`, kilit ekranı, güncelleme diyaloğu, yaşam döngüsü. |
+| `presentation/activity/` | `MainActivity`, `MainView`, kilit ekranı, güncelleme diyaloğu, yaşam döngüsü, paylaşım hedefi `ShareTargetActivity`. |
 | `presentation/viewmodel/` | Ekran başına ViewModel'ler. |
 | `presentation/screen/` | Ekranlar ve bileşenleri. Her ekran bir Voyager `Screen` sınıfıdır. |
 | `presentation/state/`, `presentation/event/` | Ekran durumları ve olayları. |
 | `presentation/theme/` | Renk, tipografi, tema. |
 | `presentation/components/` | Genel bileşenler ve global durum bandı (`status_scaffold`). |
 | `common/` | Tercihler (`BacktalkPreferences`), kilit, alarm, sabitler, dil/tarih biçimleri. |
+| `share/` | `ShareIntentParser`: paylaşım intent'inden metin ve görsel URI'lerini çıkarır. |
 | `sync/` | Yerel ağ üzerinden cihaz senkronu (NSD keşfi + socket). |
 | `util/` | Ses kayıt/oynatma, medya, şifreleme, tarih biçimleme, WorkManager planlayıcı. |
 
 ## 4. Veri Katmanı
 
-Veritabanı adı `msgs_db`, Room sürümü **10**. Üç tablo var (`MessagesDatabase`):
+Veritabanı adı `msgs_db`, Room sürümü **12**. Üç tablo var (`MessagesDatabase`):
 
 - `messages` -> `MessageEntity`: metin, zaman, yanıt, düzenleme, ses, medya, sabitleme, kişi (`personaId`).
-- `scheduled_messages` -> `ScheduledMessageEntity`: ileri tarihli mesajlar; `personaId` alanı hatırlatıcı teslim edilince mesaja aktarılır (sürüm 9→10 geçişi bu alanı ekler).
+- `scheduled_messages` -> `ScheduledMessageEntity`: ileri tarihli mesajlar; `personaId` alanı hatırlatıcı teslim edilince mesaja aktarılır (sürüm 9→10 geçişi bu alanı ekler). `repeatFrequency` alanı tekrarlı hatırlatıcılar için `ReminderRepeat` değerini (`DAILY`/`WEEKLY`/`MONTHLY`) tutar; `null` tek seferlik hatırlatıcıdır (sürüm 11→12 geçişi bu alanı ekler).
 - `personas` -> `PersonaEntity`: kullanıcının yerel kimlikleri (isim, kullanıcı adı, biyografi).
 
 Önemli noktalar:
@@ -81,6 +82,7 @@ Veritabanı adı `msgs_db`, Room sürümü **10**. Üç tablo var (`MessagesData
 - Şema değişirse: Room sürümünü artır, yeni `MIGRATION_x_y` yaz, `di/Module.kt` içine ekle,
   `app/src/androidTest/.../MigrationTest.kt` testini güncelle.
 - Medya dosyaları uygulamanın kendi klasöründe tutulur: `filesDir/media` (görsel), `filesDir/voice` (ses).
+  Görsel kopyalama, MIME çözümü, smart pointing (SHA-256 dosya adı), meta veri temizliği ve sıkıştırma tek akıştadır: `MediaUtils.importMedia`. Paylaşım hedefi, mesaj ekranı ve giriş çubuğu bu yardımcıyı kullanır; uygulama medya klasöründeki dosya yeniden kopyalanmaz.
 - Ayarlar `SharedPreferences` dosyası `backtalk_settings` içinde, `BacktalkPreferences` üzerinden okunur/yazılır.
   Yeni ayar için: `PreferenceItem` alanı ekle, `KEY_...` sabiti ekle, gerekirse dışa aktarılabilir tercihlere ekle.
 
@@ -89,11 +91,12 @@ Veritabanı adı `msgs_db`, Room sürümü **10**. Üç tablo var (`MessagesData
 - **Navigasyon:** Voyager. Ekranlar `Screen` sınıfıdır ve `navigator.push(...)` / `+=` ile açılır.
   Başlangıç ekranı: ilk açılışta `OnboardingScreen`, sonra `MessagesScreen` (`MainView.kt`).
 - **Ana ekranlar ve geçişler:**
-  - `MessagesScreen` -> `SettingsScreen`, `ThreadsScreen` (Feed), `RemindersScreen`, `StatisticsScreen`; üst çubuktaki menü etkin Lua görünüm modlarını da listeler ve `openViewMode` ile `ViewModeScreen` açar.
+  - `MessagesScreen` -> `SettingsScreen`, `ThreadsScreen` (Feed), `RemindersScreen`, `StatisticsScreen`, `JournalCalendarScreen`; üst çubuktaki menü etkin Lua görünüm modlarını da listeler ve `openViewMode` ile `ViewModeScreen` açar.
   - `ThreadsScreen` -> `PersonasScreen`, `ThreadDetailScreen`, `PersonaProfileScreen` (avatar/isim veya `@handle` bahsetmesi).
-  - `ThreadDetailScreen` -> alt thread için `ThreadDetailScreen`, yanıt/başlık `@handle` bahsetmesi için `PersonaProfileScreen`.
+  - `ThreadDetailScreen` -> alt thread için `ThreadDetailScreen`, yanıt/başlık `@handle` bahsetmesi için `PersonaProfileScreen`. Üst çubuktaki dışa aktarma düğmesi `ThreadExportDialog` açar.
   - `StatisticsScreen` -> "Top Threads" öğesine tıklayınca `ThreadDetailScreen`.
-  - `SettingsScreen` -> `SyncScreen`, `PluginsScreen` (-> `PluginOptionsScreen`), `ChangelogScreen`, `LicenseScreen`, `OnboardingScreen`.
+  - `SettingsScreen` -> `SyncScreen`, `PluginsScreen` (-> `PluginOptionsScreen`), `ChangelogScreen`, `LicenseScreen`, `OnboardingScreen`; günlük Markdown dışa aktarma `JournalExportDialog` ile yapılır.
+  - `JournalCalendarScreen` -> gün girişine veya "Geçen yıl bugün" öğesine tıklayınca `ThreadDetailScreen`.
   - `CameraCaptureScreen` ve `ImagePreviewScreen` medya akışında açılır.
 - **Görünüm modları:** `MessagesTopBar` menüsü `PluginRepository.enabledEntries()` sonucu listelenir; seçilen mod `ViewModeScreen` içinde Lua motoruyla belge olarak çizilir. Ayarlardaki `PluginsScreen` paket içe aktarma, sıralama, kaldırma ve seçenekleri yönetir.
 - **ViewModel deseni:** `private val _uiState = MutableStateFlow(...)` + `val uiState: StateFlow<...>`.
@@ -115,9 +118,15 @@ Veritabanı adı `msgs_db`, Room sürümü **10**. Üç tablo var (`MessagesData
   Profile `ThreadsScreen` ve `ThreadDetailScreen`'den gidilir: avatar/isim tıklaması `personaId` ile; metinlerdeki `@handle` bahsetmesi (`SmartText.onMentionClicked`) handle'ı büyük/küçük harf duyarsız eşleyerek açar. `@you` varsayılan profili açar, eşleşmeyen bir handle tıklaması bir şey yapmaz.
 - **İstatistikten thread'e gitme:** `StatisticsViewModel.calculateTopThreads` mesajları gruplar ve en çok mesaj içeren 5 thread'i `ThreadStat` listesine (`threadId = kök mesaj id`) koyar.
   `StatisticsContent` "Top Threads" bölümünde `ThreadStatItem` tıklaması `onThreadClick(stat)` döndürür; `StatisticsScreen` `viewModel.getThread(stat.threadId)` (`buildThread`) ile thread'i kurar ve `ThreadDetailScreen`'e gider.
-- **Hatırlatıcı ekleme:** `RemindersScreen` sağ alttaki "Hatırlatıcı ekle" düğmesi bir `AlertDialog` açar; metin girilir, onaylanınca `SchedulingStage.SelectingDate` ile tarih/saat seçicileri (`MessageSchedulingDialogs`) gösterilir.
-  `onSchedule` -> `RemindersViewModel.addReminder(text, timestamp)` -> `MessagesUseCases.scheduleMessage` -> `ScheduleMessageUseCase`: satır `ScheduledMessageEntity` olarak kaydedilir, `AlarmScheduler` alarmı kurar, `AlarmReceiver` zamanı gelince mesajı `isReminder = true` ve `personaId` ile `messages` tablosuna taşır.
+- **Hatırlatıcı ekleme:** `RemindersScreen` sağ alttaki "Hatırlatıcı ekle" düğmesi bir `AlertDialog` açar; kişi seçilir (`PersonaSelectorRow`), metin girilir ve tekrar sıklığı seçilir (Bir kez = `null`, Günlük/Haftalık/Aylık = `ReminderRepeat`). Onaylanınca `SchedulingStage.SelectingDate` ile tarih/saat seçicileri (`MessageSchedulingDialogs`) gösterilir.
+  `onSchedule` -> `RemindersViewModel.addReminder(text, timestamp, personaId, repeatFrequency)` -> `MessagesUseCases.scheduleMessage` -> `ScheduleMessageUseCase`: satır `ScheduledMessageEntity` olarak `personaId` ve `repeatFrequency` ile kaydedilir, `AlarmScheduler` alarmı kurar.
+  `AlarmReceiver` zamanı gelince `DeliverScheduledMessage` çağırır: mesaj `isReminder = true`, `personaId` ve `scheduledTimestamp` ile `messages` tablosuna yazılır. Tek seferlik hatırlatıcıda zamanlanmış satır silinir; tekrarlı hatırlatıcıda satır kalır, `ReminderRepeat.nextTimestampAfter` ile kaçırılanlar atlanarak sonraki zaman hesaplanır, satır güncellenir ve yeni alarm kurulur.
+  Teslimden sonra `ReminderNotifier` bildirimi gösterir (tekrarlı hatırlatıcıda alt metinde sıklık yazar). Bildirimde "10 dk ertele" (`ACTION_SNOOZE`) ve "Tamamla" (`ACTION_COMPLETE`) eylemleri vardır. Erteleme, bildirimi kaldırır ve `AlarmScheduler.scheduleSnooze` ile yalnızca bildirim alarmı kurar (`ACTION_SNOOZE_ALARM` tekrar bildirimi gösterir); tamamlama, bildirimi ve bekleyen erteleme alarmını (`cancelSnooze`) iptal eder.
   Listede iptal düğmesi onay diyaloğu açar; `RemindersViewModel.cancelReminder(id)` -> `cancelScheduledMessage` satırı siler ve alarmı kaldırır.
+- **Paylaşım hedefi (`ShareTargetActivity`):** Manifest'te `exported=true`, saydam tema, `noHistory` ve `excludeFromRecents` ile tanımlıdır; `ACTION_SEND` ve `ACTION_SEND_MULTIPLE` için `text/plain` ve `image/*` alır. `ShareIntentParser.parse` `EXTRA_TEXT` ile `EXTRA_STREAM`/`clipData` URI'lerini çıkarır ve tekrarları temizler. `SaveSharedContent`: metni `trimMessagesEnabled` tercihine göre kırpar, aktif `personaId` ile kaydeder; görselleri `MediaUtils.importMedia` ile `filesDir/media` içine alır, 4'lü gruplara böler (başlık son mesajda kalır). Hiç görsel okunamazsa ve metin yoksa işlem `IOException` ile başarısız olur. `ShareTargetActivity` başarılı kayıttan sonra `WorkScheduler.scheduleReminders` çağırır, toast gösterir ve kapanır; `savedInstanceState != null` koruması döndürmede ikinci kez kaydetmeyi engeller.
+- **Günlük takvimi (`JournalCalendarScreen`):** Mesaj ekranının üst menüsünden açılır. `JournalCalendarViewModel` `MessagesRepository.getAllMessages()` akışını dinler; ay ızgarasını, seçili günün girişlerini, serileri (`JournalHighlights.streaks`) ve "Geçen yıl bugün" kartını (`JournalHighlights.onThisDay`) `computeDispatcher` üzerinde hesaplar. Hesaplama sürerken kullanıcı ay veya gün değiştirirse eski hesap ekranı ezmez; yalnızca seri/"Geçen yıl bugün" özeti güncellenir, görünen ay ve seçili gün korunur.
+  Saf hesaplar `JournalCalendar` içindedir: ayın günleri, haftanın ilk gününe göre boş başlangıç hücreleri, günlük yoğunluk seviyesi (0-4), aylık toplam/aktif gün sayısı, gün girişleri (eskiden yeniye) ve yanıt zincirinin kökünü bulan `threadRootId`. `JournalHighlights` ayrıca `weeklySummary` yardımcı hesaplamasını içerir. Ay gezinmesi seçili günü temizler; "Bugün" `goToToday` bugünün ayını ve gününü seçer. Bir girişe veya "Geçen yıl bugün" öğesine tıklamak `getThreadForMessage` ile ilgili thread'i `ThreadDetailScreen`'de açar.
+- **Markdown dışa aktarma (`ExportJournalMarkdown`):** Ayarlardaki "Günlüğü Markdown olarak dışa aktar" `JournalExportDialog` ile `JournalExportOptions` seçer: tarih aralığı (`fromDate`/`toDate`, dahil), kişi filtresi (`JournalPersonaFilter`: tümü, sadece ben, tek persona) ve `includeMediaLinks`. `SettingsScreenContent` `ActivityResultContracts.CreateDocument("text/markdown")` kullanır; `SettingsViewModel` `ExportJournal` olayını `BackupUseCases.exportJournal` üzerinden çalıştırır. `ThreadDetailScreen` üst çubuktaki düğmeyle `ThreadExportDialog` açar; `ThreadsViewModel.exportThread` aynı use case'i `threadRootId` ve medya bağlantısı seçeneğiyle çağırır. `ExportJournalMarkdown` mesajları ve personaları okur, `JournalMarkdownFormatter.format` ile tarihe göre gruplanmış Markdown üretir (saat, yazar, düzenlenmiş metin, etiketler, medya/ses yoksa medya yer tutucusu, istenirse yerel dosya bağlantıları). Thread seçiminde `buildThread` kullanılır; filtreye uyan kayıt yoksa filtresiz/filtreli duruma göre farklı boş not yazılır. İçerik `BackupRepository.writeBackup` ile seçilen URI'ye yazılır. Medya bağlantısı anahtarı iki diyalogda ortak `ExportMediaLinksToggle` bileşenidir.
 - **Mesaj ekranındaki persona seçici:** `MessagesTopBar` başlığındaki avatar düğmesi persona menüsünü açar: "Sen" (`null`) ve kayıtlı personalar.
   Seçim `MessagesUiEvent.SelectPersona(id)` olayını yollar; `MessagesViewModel.selectPersona` `state.activePersonaId`'yi ve `BacktalkPreferences.activePersonaId` tercihini günceller.
   Bu seçim `MessagesViewModel.sendMessage`, medya/ses gönderimi ve zamanlanmış mesajlarda `personaId` olarak kullanılır; `ThreadsViewModel` ve `PersonasViewModel` aynı tercihi okur.
@@ -130,7 +139,8 @@ Veritabanı adı `msgs_db`, Room sürümü **10**. Üç tablo var (`MessagesData
 
 - **WorkManager:** `WorkScheduler` ile planlanır. `AutoExportWorker` periyodik yedek alır,
   `ReminderWorker` hatırlatıcı üretir, `UpdateWorker` sürüm kontrolü yapar.
-- **Zamanlanmış mesajlar:** `AlarmScheduler` + `AlarmReceiver`, cihaz açılınca `BootReceiver`.
+- **Zamanlanmış mesajlar:** `AlarmScheduler` + `AlarmReceiver`, bildirim eylemleri `ReminderNotifier` üzerinden. Cihaz açılınca `BootReceiver` alarmları yeniden kurar; kaçırılan tekrarlı hatırlatıcıların sonraki zamanını `ReminderRepeat.nextTimestampAfter` ile hesaplar, kaçırılan tek seferlik hatırlatıcıyı hemen tetiklenecek şekilde kurar.
+- **Paylaşım hedefi:** `ShareTargetActivity` + `ShareIntentParser` + `SaveSharedContent`; kayıt sonrası `WorkScheduler.scheduleReminders` çalışır.
 - **Uygulama kilidi:** `AppLockManager`, `BiometricPromptManager`, `MainActivity` ve `LockView`.
 - **Senkron:** `sync/` altında. Wi-Fi yerel ağında cihaz keşfi (`NsdHelper`) ve socket (`SyncSocketManager`).
   Eşleşmiş cihazlar `pairedDevicesJson` tercihinde saklanır.
@@ -150,7 +160,7 @@ Veritabanı adı `msgs_db`, Room sürümü **10**. Üç tablo var (`MessagesData
 ## 8. Testler
 
 - Birim testleri: `app/src/test/java/off/kys/backtalk/`.
-  Mevcutlar: `MessagesViewModelTest`, `ViewModeViewModelTest`, `PluginOptionsViewModelTest`, `BackupUseCasesTest`, `CheckAppUpdateTest`, `DateFormatterTest`, `CryptoUtilsTest`, `MessageIdTest`, `SyncDataTest`, `SearchAlgorithmTest` ve `plugin/` (motor, kayıt defteri, eşleme) ile `presentation/screen/viewmode/` (belge bileşenleri) testleri.
+  Öne çıkanlar: `MessagesViewModelTest`, `ThreadsViewModelTest`, `RemindersViewModelTest`, `JournalCalendarViewModelTest`, `ViewModeViewModelTest`, `PluginOptionsViewModelTest`, `BackupUseCasesTest`, `SaveSharedContentTest`, `ExportJournalMarkdownTest`, `JournalCalendarTest`, `JournalHighlightsTest`, `JournalMarkdownFormatterTest`, `ReminderRepeatTest`, `DeliverScheduledMessageTest`, `ScheduleMessageUseCaseTest`, `ReminderNotificationTest`, `BootReceiverTest`, `ShareIntentParserTest`, `ShareTargetActivityTest`, `ShareTargetManifestTest`, `Migration10To11Test`, `WipeAppDataTest`, `CheckAppUpdateTest`, `DateFormatterTest`, `CryptoUtilsTest`, `MessageIdTest`, `SyncDataTest`, `SearchAlgorithmTest` ve `plugin/` (motor, kayıt defteri, eşleme) ile `presentation/screen/viewmode/` (belge bileşenleri) testleri.
   Kullanılan araçlar: JUnit4, MockK, Mockito-Kotlin, Koin-test, coroutines-test, Robolectric, androidx-test-core.
 - Enstrümantasyon testi: `app/src/androidTest/java/off/kys/backtalk/MigrationTest.kt` (Room migration).
 - Çalıştırma:
@@ -170,12 +180,16 @@ Veritabanı adı `msgs_db`, Room sürümü **10**. Üç tablo var (`MessagesData
 ## 10. Hızlı Arama İpuçları
 
 - Mesaj yazma akışı: `MessagesViewModel.sendMessage` -> `InsertMessage` -> `MessagesRepositoryImpl` -> `MessagesDao`.
-- Zamanlanmış mesaj / hatırlatıcı: `RemindersViewModel.addReminder` -> `ScheduleMessageUseCase` -> `AlarmScheduler`; teslim `AlarmReceiver` içinde.
+- Zamanlanmış mesaj / hatırlatıcı: `RemindersViewModel.addReminder` -> `ScheduleMessageUseCase` -> `AlarmScheduler`; teslim `DeliverScheduledMessage` ve bildirim eylemleri `AlarmReceiver` / `ReminderNotifier` içinde.
 - Persona seçimi: `MessagesTopBar` -> `MessagesUiEvent.SelectPersona` -> `MessagesViewModel.selectPersona` -> `BacktalkPreferences.activePersonaId`.
 - Persona profili: `PersonaProfileScreen`, veri `ThreadsViewModel.uiState.threads`; giriş noktaları `ThreadsScreen`, `ThreadDetailScreen`, `@handle` bağlantıları.
 - İstatistik thread tıklaması: `StatisticsContent` (`ThreadStatItem`) -> `StatisticsScreen` -> `StatisticsViewModel.getThread` -> `ThreadDetailScreen`.
 - Akış ve yanıtlar: `ThreadsScreen`, `ThreadDetailScreen`, `ThreadItem`, `ThreadDetailContent`, `ThreadReplyComposer`, `ThreadsViewModel`.
 - Görünüm modları: `plugin/registry/PluginRepository`, `plugin/engine/`, `ViewModeScreen`, `presentation/screen/viewmode/components/`.
 - Yedekleme: `ExportBackup` / `ImportBackup` -> `BackupRepositoryImpl`.
+- Paylaşım hedefi: `ShareTargetActivity` -> `ShareIntentParser` -> `SaveSharedContent` -> `MediaUtils.importMedia` -> `MessagesRepository.insertMessage`; sonra `WorkScheduler.scheduleReminders`.
+- Günlük takvimi: `JournalCalendarScreen` -> `JournalCalendarViewModel` -> `JournalCalendar` / `JournalHighlights`; giriş tıklaması `ThreadDetailScreen`.
+- Markdown dışa aktarma: `JournalExportDialog` -> `SettingsViewModel` -> `ExportJournalMarkdown` -> `JournalMarkdownFormatter` -> `BackupRepository.writeBackup`; thread için `ThreadDetailScreen` -> `ThreadsViewModel.exportThread`.
+- Görsel içe alma: `MediaUtils.importMedia` (kopyalama, smart pointing, meta veri temizliği, sıkıştırma) paylaşım hedefi, mesaj ekranı ve giriş çubuğu tarafından kullanılır.
 - Tema ve renk: `presentation/theme`, tercihler `BacktalkPreferences`.
 - Metin biçimlendirme ve link algılama: `util/ComposeTextParser.kt`, `util/String.kt`, `SmartText` (`@handle` ve `#etiket` bağlantıları).

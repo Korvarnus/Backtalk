@@ -4,7 +4,6 @@ import android.app.AlarmManager
 import android.app.Application
 import android.net.Uri
 import android.os.Build
-import android.webkit.MimeTypeMap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.content.MediaType
 import androidx.compose.foundation.content.TransferableContent
@@ -33,7 +32,6 @@ import off.kys.backtalk.presentation.state.messages.VoicePreviewData
 import off.kys.backtalk.presentation.status.SchedulingStage
 import off.kys.backtalk.util.AudioPlayer
 import off.kys.backtalk.util.AudioRecorder
-import off.kys.backtalk.util.HashUtils
 import off.kys.backtalk.util.MediaUtils
 import off.kys.backtalk.util.escapeMarkdown
 import off.kys.backtalk.util.unescapeMarkdown
@@ -327,29 +325,13 @@ class InputBarViewModel(
             val processedUris = mutableListOf<String>()
             for (i in 0 until clipData.itemCount) {
                 val uri = clipData.getItemAt(i).uri ?: continue
-                val mimeType = application.contentResolver.getType(uri) ?: "image/jpeg"
-                val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType) ?: "jpg"
-                val mediaDir = File(application.filesDir, "media").apply { mkdirs() }
-
-                val smartPointing = preferences.smartImagePointingEnabled
-                val fileName = if (smartPointing) {
-                    val hash = application.contentResolver.openInputStream(uri)?.use { HashUtils.calculateSha256(it) }
-                        ?: System.currentTimeMillis().toString()
-                    "media_$hash.$extension"
-                } else {
-                    "media_${System.currentTimeMillis()}_${uri.lastPathSegment}.$extension"
-                }
-
-                val destFile = File(mediaDir, fileName)
-                if (!(smartPointing && destFile.exists())) {
-                    application.contentResolver.openInputStream(uri)?.use { input ->
-                        destFile.outputStream().use { output -> input.copyTo(output) }
-                    }
-                    if (preferences.removeImageMetadataEnabled && mimeType.startsWith("image/") && mimeType != "image/gif") {
-                        MediaUtils.stripImageMetadata(destFile)
-                    }
-                }
-                processedUris.add(Uri.fromFile(destFile).toString())
+                val imported = MediaUtils.importMedia(
+                    context = application,
+                    uri = uri,
+                    preferences = preferences,
+                    index = i
+                ) ?: continue
+                processedUris.add(Uri.fromFile(File(imported.path)).toString())
             }
 
             if (processedUris.isNotEmpty()) {

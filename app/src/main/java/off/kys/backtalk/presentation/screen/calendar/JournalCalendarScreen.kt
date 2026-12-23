@@ -13,7 +13,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -22,7 +21,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import kotlinx.coroutines.launch
 import off.kys.backtalk.R
 import off.kys.backtalk.domain.model.MessageId
 import off.kys.backtalk.presentation.components.HintTooltip
@@ -41,13 +39,10 @@ class JournalCalendarScreen : Screen {
         val viewModel = koinViewModel<JournalCalendarViewModel>()
         val state by viewModel.state.collectAsStateWithLifecycle()
         val navigator = LocalNavigator.currentOrThrow
-        val scope = rememberCoroutineScope()
         val dateFormatter = koinInject<DateFormatter>()
         val openThread: (MessageId) -> Unit = { messageId ->
-            scope.launch {
-                viewModel.getThreadForMessage(messageId)?.let { thread ->
-                    navigator.push(ThreadDetailScreen(thread))
-                }
+            viewModel.getThreadForMessage(messageId)?.let { thread ->
+                navigator.push(ThreadDetailScreen(thread))
             }
         }
 

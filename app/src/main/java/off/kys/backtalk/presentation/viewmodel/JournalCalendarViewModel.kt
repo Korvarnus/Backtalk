@@ -12,6 +12,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import off.kys.backtalk.data.local.entity.MessageEntity
 import off.kys.backtalk.domain.model.JournalCalendar
+import off.kys.backtalk.domain.model.JournalCalendarMonth
+import off.kys.backtalk.domain.model.JournalEntry
 import off.kys.backtalk.domain.model.JournalHighlights
 import off.kys.backtalk.domain.model.MessageId
 import off.kys.backtalk.domain.model.Thread
@@ -55,35 +57,30 @@ class JournalCalendarViewModel(
             repository.getAllMessages().collect { allMessages ->
                 messages = allMessages
                 withContext(computeDispatcher) {
-                    val current = _state.value
-                    val calendarMonth = JournalCalendar.month(
-                        messages = allMessages,
-                        month = current.visibleMonth,
-                        zone = zone,
-                        firstDayOfWeek = firstDayOfWeek
-                    )
-                    val entries = current.selectedDate?.let {
-                        JournalCalendar.entriesForDay(allMessages, it, zone)
-                    }.orEmpty()
-                    val streaks = JournalHighlights.streaks(allMessages, current.today, zone)
+                    val snapshot = _state.value
+                    val month = calendarMonth(snapshot.visibleMonth)
+                    val entries = entriesFor(snapshot.selectedDate)
+                    val streaks = JournalHighlights.streaks(allMessages, snapshot.today, zone)
                     val onThisDay = JournalHighlights.onThisDay(
                         messages = allMessages,
-                        today = current.today,
+                        today = snapshot.today,
                         zone = zone,
                         mediaFallback = mediaFallback
                     )
-                    _state.update {
-                        it.copy(
+                    _state.update { latest ->
+                        val updated = latest.copy(
                             isLoading = false,
-                            leadingEmptyCells = calendarMonth.leadingEmptyCells,
-                            days = calendarMonth.days.toPersistentList(),
-                            monthTotalMessages = calendarMonth.totalMessages,
-                            monthActiveDays = calendarMonth.activeDays,
                             currentStreak = streaks.current,
                             bestStreak = streaks.best,
-                            onThisDay = onThisDay,
-                            selectedEntries = entries.toPersistentList()
+                            onThisDay = onThisDay
                         )
+                        if (latest.visibleMonth == snapshot.visibleMonth &&
+                            latest.selectedDate == snapshot.selectedDate
+                        ) {
+                            updated.withMonth(month, snapshot.selectedDate, entries)
+                        } else {
+                            updated
+                        }
                     }
                 }
             }
@@ -103,44 +100,52 @@ class JournalCalendarViewModel(
     }
 
     fun selectDate(date: LocalDate) {
-        val entries = JournalCalendar.entriesForDay(messages, date, zone)
         _state.update {
             it.copy(
                 selectedDate = date,
-                selectedEntries = entries.toPersistentList()
+                selectedEntries = entriesFor(date).toPersistentList()
             )
         }
     }
 
     private fun showMonth(month: YearMonth, selectedDate: LocalDate? = null) {
-        val calendarMonth = JournalCalendar.month(
-            messages = messages,
-            month = month,
-            zone = zone,
-            firstDayOfWeek = firstDayOfWeek
-        )
-        val entries = selectedDate?.let {
-            JournalCalendar.entriesForDay(messages, it, zone)
-        }.orEmpty()
+        val calendarMonth = calendarMonth(month)
+        val entries = entriesFor(selectedDate)
         _state.update {
-            it.copy(
-                visibleMonth = month,
-                leadingEmptyCells = calendarMonth.leadingEmptyCells,
-                days = calendarMonth.days.toPersistentList(),
-                monthTotalMessages = calendarMonth.totalMessages,
-                monthActiveDays = calendarMonth.activeDays,
-                selectedDate = selectedDate,
-                selectedEntries = entries.toPersistentList()
-            )
+            it.withMonth(calendarMonth, selectedDate, entries).copy(visibleMonth = month)
         }
     }
 
     /**
      * Builds the full thread that contains [messageId], or null when the message is gone.
      */
-    suspend fun getThreadForMessage(messageId: MessageId): Thread? {
+    fun getThreadForMessage(messageId: MessageId): Thread? {
         val rootId = JournalCalendar.threadRootId(messages, messageId)
         val root = messages.firstOrNull { it.id == rootId } ?: return null
         return buildThread(root, messages)
     }
+
+    private fun calendarMonth(month: YearMonth): JournalCalendarMonth =
+        JournalCalendar.month(
+            messages = messages,
+            month = month,
+            zone = zone,
+            firstDayOfWeek = firstDayOfWeek
+        )
+
+    private fun entriesFor(date: LocalDate?): List<JournalEntry> =
+        date?.let { JournalCalendar.entriesForDay(messages, it, zone) }.orEmpty()
+
+    private fun JournalCalendarUiState.withMonth(
+        calendarMonth: JournalCalendarMonth,
+        selectedDate: LocalDate?,
+        entries: List<JournalEntry>
+    ): JournalCalendarUiState = copy(
+        leadingEmptyCells = calendarMonth.leadingEmptyCells,
+        days = calendarMonth.days.toPersistentList(),
+        monthTotalMessages = calendarMonth.totalMessages,
+        monthActiveDays = calendarMonth.activeDays,
+        selectedDate = selectedDate,
+        selectedEntries = entries.toPersistentList()
+    )
 }

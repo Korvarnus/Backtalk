@@ -44,28 +44,16 @@ class ReminderNotifier(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val snoozeIntent = Intent(context, AlarmReceiver::class.java).apply {
+        val snoozePendingIntent = actionPendingIntent(
+            notificationId = notificationId,
             action = AlarmReceiver.ACTION_SNOOZE
-            putExtra(AlarmReceiver.EXTRA_NOTIFICATION_ID, notificationId)
+        ) {
             putExtra(AlarmReceiver.EXTRA_NOTIFICATION_TEXT, text)
             repeatFrequency?.let { putExtra(AlarmReceiver.EXTRA_NOTIFICATION_REPEAT, it.name) }
         }
-        val snoozePendingIntent = PendingIntent.getBroadcast(
-            context,
-            notificationId,
-            snoozeIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val completeIntent = Intent(context, AlarmReceiver::class.java).apply {
+        val completePendingIntent = actionPendingIntent(
+            notificationId = notificationId,
             action = AlarmReceiver.ACTION_COMPLETE
-            putExtra(AlarmReceiver.EXTRA_NOTIFICATION_ID, notificationId)
-        }
-        val completePendingIntent = PendingIntent.getBroadcast(
-            context,
-            notificationId,
-            completeIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -101,4 +89,19 @@ class ReminderNotifier(private val context: Context) {
     fun cancel(notificationId: Int) {
         notificationManager.cancel(notificationId)
     }
+
+    private fun actionPendingIntent(
+        notificationId: Int,
+        action: String,
+        configure: Intent.() -> Unit = {}
+    ): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        notificationId,
+        Intent(context, AlarmReceiver::class.java).apply {
+            this.action = action
+            putExtra(AlarmReceiver.EXTRA_NOTIFICATION_ID, notificationId)
+            configure()
+        },
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
 }

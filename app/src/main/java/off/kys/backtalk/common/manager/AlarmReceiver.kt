@@ -63,15 +63,12 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
         val text = intent.getStringExtra(EXTRA_NOTIFICATION_TEXT)
         if (notificationId == INVALID_NOTIFICATION_ID || text == null) return
 
-        val repeatFrequency = intent.getStringExtra(EXTRA_NOTIFICATION_REPEAT)
-            ?.let { name -> runCatching { ReminderRepeat.valueOf(name) }.getOrNull() }
-
         ReminderNotifier(context).cancel(notificationId)
         AlarmScheduler(context).scheduleSnooze(
             at = System.currentTimeMillis() + SNOOZE_DURATION_MS,
             notificationId = notificationId,
             text = text,
-            repeatFrequency = repeatFrequency
+            repeatFrequency = intent.repeatFrequency()
         )
     }
 
@@ -88,11 +85,13 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
         val text = intent.getStringExtra(EXTRA_NOTIFICATION_TEXT)
         if (notificationId == INVALID_NOTIFICATION_ID || text == null) return
 
-        val repeatFrequency = intent.getStringExtra(EXTRA_NOTIFICATION_REPEAT)
-            ?.let { name -> runCatching { ReminderRepeat.valueOf(name) }.getOrNull() }
-
-        ReminderNotifier(context).show(notificationId, text, repeatFrequency)
+        ReminderNotifier(context).show(notificationId, text, intent.repeatFrequency())
     }
+
+    private fun Intent.repeatFrequency(): ReminderRepeat? =
+        getStringExtra(EXTRA_NOTIFICATION_REPEAT)?.let { name ->
+            runCatching { ReminderRepeat.valueOf(name) }.getOrNull()
+        }
 
     companion object {
         const val EXTRA_MESSAGE_ID = "EXTRA_MESSAGE_ID"

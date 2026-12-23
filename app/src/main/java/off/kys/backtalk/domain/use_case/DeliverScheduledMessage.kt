@@ -11,12 +11,10 @@ import java.time.ZoneId
  * Result of delivering a scheduled message or reminder.
  *
  * @property message The message written to the journal.
- * @property scheduledMessageId The id of the scheduled row that produced this delivery.
  * @property repeatFrequency The repeat frequency of the reminder, or null for a one-time message.
  */
 data class DeliveredScheduledMessage(
     val message: MessageEntity,
-    val scheduledMessageId: MessageId,
     val repeatFrequency: ReminderRepeat?
 )
 
@@ -65,7 +63,6 @@ class DeliverScheduledMessage(
 
         return DeliveredScheduledMessage(
             message = message,
-            scheduledMessageId = scheduled.id,
             repeatFrequency = repeat
         )
     }

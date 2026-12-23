@@ -22,13 +22,13 @@ import off.kys.backtalk.domain.repository.PersonaRepository
 import off.kys.backtalk.domain.use_case_bundle.MessagesUseCases
 import off.kys.backtalk.presentation.components.status_scaffold.ScaffoldStatus
 import off.kys.backtalk.presentation.event.MessagesUiEvent
+import off.kys.backtalk.presentation.state.messages.PendingUndo
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.koin.core.context.startKoin
@@ -65,7 +65,13 @@ class MessagesViewModelTest : KoinTest {
             })
         }
 
-        viewModel = MessagesViewModel(useCases, preferences, personaRepository, application)
+        viewModel = MessagesViewModel(
+            useCases,
+            preferences,
+            personaRepository,
+            application,
+            testDispatcher
+        )
     }
 
     @After
@@ -220,16 +226,16 @@ class MessagesViewModelTest : KoinTest {
                 it.id == messageId && it.editedText == "edited text" && it.editedAt != null
             })
         }
-        assertEquals(original, viewModel.uiState.value.recentlyEditedMessage)
+        assertEquals(PendingUndo.Edit(original), viewModel.uiState.value.pendingUndo)
         assertNotNull(viewModel.uiState.value.scaffoldAction)
         assertNull(viewModel.uiState.value.editingMessage)
 
         // When
-        viewModel.onEvent(MessagesUiEvent.UndoEditMessage)
+        viewModel.onEvent(MessagesUiEvent.UndoLastChange)
 
         // Then
         coVerify(exactly = 1) { insertUseCase(original) }
-        assertNull(viewModel.uiState.value.recentlyEditedMessage)
+        assertNull(viewModel.uiState.value.pendingUndo)
         assertNull(viewModel.uiState.value.scaffoldMessage)
         assertTrue(viewModel.uiState.value.scaffoldStatus == ScaffoldStatus.None)
     }
@@ -249,14 +255,37 @@ class MessagesViewModelTest : KoinTest {
 
         // Then
         coVerify(exactly = 1) { useCases.deleteMessageById(messageId) }
-        assertEquals(listOf(message), viewModel.uiState.value.recentlyDeletedMessages)
+        assertEquals(PendingUndo.Delete(listOf(message)), viewModel.uiState.value.pendingUndo)
         assertNotNull(viewModel.uiState.value.scaffoldAction)
 
-        viewModel.onEvent(MessagesUiEvent.UndoDeleteMessages)
+        val insertUseCase = useCases.insertMessage
+        viewModel.onEvent(MessagesUiEvent.UndoLastChange)
 
-        coVerify(exactly = 1) { useCases.insertMessage(message) }
-        assertTrue(viewModel.uiState.value.recentlyDeletedMessages.isEmpty())
+        coVerify(exactly = 1) { insertUseCase(message) }
+        assertNull(viewModel.uiState.value.pendingUndo)
         assertNull(viewModel.uiState.value.scaffoldMessage)
+    }
+
+    @Test
+    fun `undo restores all messages from a multi-selection deletion`() {
+        val first = createMessageEntity(MessageId.generate(), "first")
+        val second = createMessageEntity(MessageId.generate(), "second")
+        givenStoredMessages(listOf(first, second))
+
+        viewModel.onEvent(MessagesUiEvent.ToggleSelection(first.id))
+        viewModel.onEvent(MessagesUiEvent.ToggleSelection(second.id))
+        viewModel.onEvent(MessagesUiEvent.ConfirmDeleteSelected)
+        assertEquals(
+            PendingUndo.Delete(listOf(first, second)),
+            viewModel.uiState.value.pendingUndo
+        )
+
+        val insertUseCase = useCases.insertMessage
+        viewModel.onEvent(MessagesUiEvent.UndoLastChange)
+
+        coVerify(exactly = 1) { insertUseCase(first) }
+        coVerify(exactly = 1) { insertUseCase(second) }
+        assertNull(viewModel.uiState.value.pendingUndo)
     }
 
     @Test
@@ -267,58 +296,30 @@ class MessagesViewModelTest : KoinTest {
 
         viewModel.onEvent(MessagesUiEvent.ToggleSelection(messageId))
         viewModel.onEvent(MessagesUiEvent.ConfirmDeleteSelected)
-        assertTrue(viewModel.uiState.value.recentlyDeletedMessages.isNotEmpty())
+        assertNotNull(viewModel.uiState.value.pendingUndo)
 
+        val insertUseCase = useCases.insertMessage
         viewModel.onEvent(MessagesUiEvent.DismissScaffoldMessage)
-        viewModel.onEvent(MessagesUiEvent.UndoDeleteMessages)
+        viewModel.onEvent(MessagesUiEvent.UndoLastChange)
 
-        assertTrue(viewModel.uiState.value.recentlyDeletedMessages.isEmpty())
-        coVerify(exactly = 0) { useCases.insertMessage(any()) }
+        assertNull(viewModel.uiState.value.pendingUndo)
+        coVerify(exactly = 0) { insertUseCase(any()) }
     }
 
-    @Test
-    fun `UndoDeleteMessages should restore deleted messages`() {
-        // Given
-        val messageId = MessageId.generate()
-        val message = createMessageEntity(messageId, "test to undo")
-        givenStoredMessages(listOf(message))
-
-        val deleteUseCase = useCases.deleteMessageById
-        viewModel.onEvent(MessagesUiEvent.ToggleSelection(messageId))
-        viewModel.onEvent(MessagesUiEvent.ConfirmDeleteSelected)
-
-        coVerify { deleteUseCase(messageId) }
-        assertTrue(viewModel.uiState.value.recentlyDeletedMessages.isNotEmpty())
-
-        // When
-        viewModel.onEvent(MessagesUiEvent.UndoDeleteMessages)
-
-        // Then
-        coVerify { useCases.insertMessage(message) }
-        assertTrue(viewModel.uiState.value.recentlyDeletedMessages.isEmpty())
-    }
-
-    /**
-     * Makes [messages] the state the view model reads.
-     *
-     * Why this rebuilds the subject: loadMessages() maps the flow on Dispatchers.Default, which
-     * the test dispatcher does not control, so re-stubbing getAllMessages() after construction
-     * leaves the assertions racing an already running collector.
-     */
     private fun givenStoredMessages(messages: List<MessageEntity>) {
         viewModel.viewModelScope.cancel()
         every { useCases.getAllMessages() } returns flowOf(messages)
         messages.forEach { message ->
             coEvery { useCases.getMessageById(message.id) } returns message
         }
-        viewModel = MessagesViewModel(useCases, preferences, personaRepository, application)
-
-        val deadline = System.currentTimeMillis() + 5_000
-        while (viewModel.uiState.value.messages.size != messages.size) {
-            if (System.currentTimeMillis() > deadline) {
-                fail("the view model never loaded ${messages.size} message(s) into its state")
-            }
-            Thread.sleep(10)
-        }
+        viewModel = MessagesViewModel(
+            useCases,
+            preferences,
+            personaRepository,
+            application,
+            testDispatcher
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(messages.size, viewModel.uiState.value.messages.size)
     }
 }

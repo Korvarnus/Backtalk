@@ -456,7 +456,8 @@ class SettingsViewModel(
                     _state.update {
                         it.copy(
                             backupLoading = false,
-                            error = error.message ?: context.getString(failureMessage)
+                            error = error.message?.takeIf { message -> message.isNotBlank() }
+                                ?: context.getString(failureMessage)
                         )
                     }
                 }

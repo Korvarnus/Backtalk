@@ -153,6 +153,20 @@ class ExportJournalMarkdownTest {
     }
 
     @Test
+    fun `thread export writes an empty note when the root message no longer exists`() = runBlocking {
+        every { messagesRepository.getAllMessages() } returns flowOf(emptyList())
+        every { personaRepository.getAllPersonas() } returns flowOf(emptyList())
+        every { context.getString(any()) } returns "Label"
+        val written = slot<String>()
+        coEvery { backupRepository.writeBackup(uri, capture(written)) } returns Result.success(Unit)
+
+        val result = useCase(uri, JournalExportOptions(threadRootId = MessageId(99)))
+
+        assertTrue(result.isSuccess)
+        assertTrue(written.captured.contains("_Label_"))
+    }
+
+    @Test
     fun `export fails when the file cannot be written`() = runBlocking {
         every { messagesRepository.getAllMessages() } returns flowOf(emptyList())
         every { personaRepository.getAllPersonas() } returns flowOf(emptyList())

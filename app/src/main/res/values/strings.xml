@@ -54,6 +54,7 @@
     <string name="journal_export_persona_all">All people</string>
     <string name="journal_export_persona_self">Just me</string>
     <string name="journal_export_thread_action">Export thread</string>
+    <string name="journal_export_thread_success">Thread exported as Markdown</string>
     <string name="journal_export_thread_title">Backtalk Thread</string>
     <string name="journal_export_to_date">To</string>
     <string name="journal_calendar_title">Journal Calendar</string>

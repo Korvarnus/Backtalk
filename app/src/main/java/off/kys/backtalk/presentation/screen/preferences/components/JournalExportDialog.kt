@@ -4,6 +4,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -14,7 +15,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -25,7 +25,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,6 +33,7 @@ import off.kys.backtalk.R
 import off.kys.backtalk.data.local.entity.PersonaEntity
 import off.kys.backtalk.domain.model.JournalExportOptions
 import off.kys.backtalk.domain.model.JournalPersonaFilter
+import off.kys.backtalk.presentation.components.ExportMediaLinksToggle
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -71,9 +71,9 @@ fun JournalExportDialog(
     }
     val personaFilter = when {
         personaKey == PERSONA_SELF -> JournalPersonaFilter.Self
-        personaKey.startsWith(PERSONA_PREFIX) ->
-            JournalPersonaFilter.Persona(personaKey.removePrefix(PERSONA_PREFIX))
-        else -> JournalPersonaFilter.All
+        else -> personas.firstOrNull { personaKey == PERSONA_PREFIX + it.id }
+            ?.let { JournalPersonaFilter.Persona(it.id) }
+            ?: JournalPersonaFilter.All
     }
 
     activeDatePicker?.let { field ->
@@ -143,40 +143,18 @@ fun JournalExportDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.journal_export_from_date),
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                        OutlinedButton(
-                            onClick = { activeDatePicker = ExportDateField.From },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = fromDate?.format(dateFormatter)
-                                    ?: stringResource(R.string.journal_export_any_date),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.journal_export_to_date),
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                        OutlinedButton(
-                            onClick = { activeDatePicker = ExportDateField.To },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = toDate?.format(dateFormatter)
-                                    ?: stringResource(R.string.journal_export_any_date),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+                    ExportDateButton(
+                        label = stringResource(R.string.journal_export_from_date),
+                        date = fromDate,
+                        dateFormatter = dateFormatter,
+                        onClick = { activeDatePicker = ExportDateField.From }
+                    )
+                    ExportDateButton(
+                        label = stringResource(R.string.journal_export_to_date),
+                        date = toDate,
+                        dateFormatter = dateFormatter,
+                        onClick = { activeDatePicker = ExportDateField.To }
+                    )
                 }
                 if (dateRangeInvalid) {
                     Text(
@@ -195,46 +173,28 @@ fun JournalExportDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     FilterChip(
-                        selected = personaKey == PERSONA_ALL,
+                        selected = personaFilter == JournalPersonaFilter.All,
                         onClick = { personaKey = PERSONA_ALL },
                         label = { Text(stringResource(R.string.journal_export_persona_all)) }
                     )
                     FilterChip(
-                        selected = personaKey == PERSONA_SELF,
+                        selected = personaFilter == JournalPersonaFilter.Self,
                         onClick = { personaKey = PERSONA_SELF },
                         label = { Text(stringResource(R.string.journal_export_persona_self)) }
                     )
                     personas.forEach { persona ->
-                        val key = PERSONA_PREFIX + persona.id
                         FilterChip(
-                            selected = personaKey == key,
-                            onClick = { personaKey = key },
+                            selected = (personaFilter as? JournalPersonaFilter.Persona)?.id == persona.id,
+                            onClick = { personaKey = PERSONA_PREFIX + persona.id },
                             label = { Text(persona.name) }
                         )
                     }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.journal_export_media_links),
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                        Text(
-                            text = stringResource(R.string.journal_export_media_links_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = includeMediaLinks,
-                        onCheckedChange = { includeMediaLinks = it }
-                    )
-                }
+                ExportMediaLinksToggle(
+                    checked = includeMediaLinks,
+                    onCheckedChange = { includeMediaLinks = it }
+                )
             }
         },
         confirmButton = {
@@ -260,4 +220,30 @@ fun JournalExportDialog(
             }
         }
     )
+}
+
+@Composable
+private fun RowScope.ExportDateButton(
+    label: String,
+    date: LocalDate?,
+    dateFormatter: DateTimeFormatter,
+    onClick: () -> Unit
+) {
+    Column(modifier = Modifier.weight(1f)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall
+        )
+        OutlinedButton(
+            onClick = onClick,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = date?.format(dateFormatter)
+                    ?: stringResource(R.string.journal_export_any_date),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
 }

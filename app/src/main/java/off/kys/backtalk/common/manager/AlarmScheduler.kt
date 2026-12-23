@@ -80,7 +80,7 @@ class AlarmScheduler(private val context: Context) {
     }
 
     /**
-     * Cancels the alarm for the given [id].
+     * Cancels the alarm, notification and pending snooze for the given reminder [id].
      */
     fun cancel(id: MessageId) {
         val intent = Intent(context, AlarmReceiver::class.java)
@@ -91,6 +91,9 @@ class AlarmScheduler(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         alarmManager.cancel(pendingIntent)
+        val notificationId = AlarmReceiver.notificationIdFor(id)
+        ReminderNotifier(context).cancel(notificationId)
+        cancelSnooze(notificationId)
     }
 
     /**

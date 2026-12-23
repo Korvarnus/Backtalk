@@ -3,13 +3,14 @@ package off.kys.backtalk.presentation.viewmodel
 import androidx.lifecycle.viewModelScope
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -66,7 +67,8 @@ class JournalCalendarViewModelTest {
     private fun createViewModel(
         messages: List<MessageEntity>,
         mediaFallback: String = "Media",
-        flow: Flow<List<MessageEntity>> = flowOf(messages)
+        flow: Flow<List<MessageEntity>> = flowOf(messages),
+        computeDispatcher: CoroutineDispatcher = testDispatcher
     ): JournalCalendarViewModel {
         every { repository.getAllMessages() } returns flow
         viewModel = JournalCalendarViewModel(
@@ -74,7 +76,7 @@ class JournalCalendarViewModelTest {
             zone = zone,
             today = today,
             firstDayOfWeek = DayOfWeek.MONDAY,
-            computeDispatcher = testDispatcher,
+            computeDispatcher = computeDispatcher,
             mediaFallback = mediaFallback
         )
         testDispatcher.scheduler.advanceUntilIdle()
@@ -170,7 +172,7 @@ class JournalCalendarViewModelTest {
     }
 
     @Test
-    fun `get thread for a reply returns the whole conversation`() = runBlocking {
+    fun `get thread for a reply returns the whole conversation`() {
         createViewModel(
             listOf(
                 message(1, LocalDate.of(2026, 6, 1), text = "root"),
@@ -251,6 +253,72 @@ class JournalCalendarViewModelTest {
         val state = viewModel.state.value
         assertEquals(2, state.selectedEntries.size)
         assertEquals(2, state.days.first { it.date == today }.messageCount)
+    }
+
+    @Test
+    fun `stale refresh does not overwrite the month after navigation`() {
+        val messages = MutableStateFlow(
+            listOf(
+                message(1, today, text = "june old"),
+                message(2, LocalDate.of(2026, 5, 31), text = "may old")
+            )
+        )
+        createViewModel(
+            messages = messages.value,
+            flow = messages,
+            computeDispatcher = StandardTestDispatcher(testDispatcher.scheduler)
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        // Queue a refresh while June 15 is selected, then leave June before it finishes.
+        messages.value = listOf(
+            message(1, today, text = "june new"),
+            message(2, LocalDate.of(2026, 5, 31), text = "may new")
+        )
+        viewModel.showPreviousMonth()
+        assertEquals(YearMonth.of(2026, 5), viewModel.state.value.visibleMonth)
+
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertEquals(YearMonth.of(2026, 5), state.visibleMonth)
+        assertEquals(31, state.days.size)
+        assertEquals(1, state.monthTotalMessages)
+        assertEquals(1, state.monthActiveDays)
+        assertNull(state.selectedDate)
+        assertTrue(state.selectedEntries.isEmpty())
+    }
+
+    @Test
+    fun `stale refresh does not overwrite entries after selecting another day`() {
+        val messages = MutableStateFlow(
+            listOf(
+                message(1, today, text = "june 15 old"),
+                message(2, LocalDate.of(2026, 6, 10), text = "june 10 old")
+            )
+        )
+        createViewModel(
+            messages = messages.value,
+            flow = messages,
+            computeDispatcher = StandardTestDispatcher(testDispatcher.scheduler)
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        // Queue a refresh while today is selected, then select June 10 before it finishes.
+        messages.value = listOf(
+            message(1, today, text = "june 15 new"),
+            message(2, LocalDate.of(2026, 6, 10), text = "june 10 new")
+        )
+        viewModel.selectDate(LocalDate.of(2026, 6, 10))
+        assertEquals(listOf("june 10 new"), viewModel.state.value.selectedEntries.map { it.text })
+
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertEquals(YearMonth.of(2026, 6), state.visibleMonth)
+        assertEquals(30, state.days.size)
+        assertEquals(LocalDate.of(2026, 6, 10), state.selectedDate)
+        assertEquals(listOf("june 10 new"), state.selectedEntries.map { it.text })
     }
 
     @Test

@@ -87,11 +87,12 @@ class ThreadDetailScreen(
                 scope.launch {
                     viewModel.exportThread(selectedUri, liveThread, includeMediaLinksInExport)
                         .onSuccess {
-                            statusController.info(StatusMessage.Res(R.string.journal_export_success))
+                            statusController.info(StatusMessage.Res(R.string.journal_export_thread_success))
                         }
                         .onFailure { error ->
                             statusController.error(
-                                error.message ?: context.getString(R.string.journal_export_failed)
+                                error.message?.takeIf { it.isNotBlank() }
+                                    ?: context.getString(R.string.journal_export_failed)
                             )
                         }
                 }

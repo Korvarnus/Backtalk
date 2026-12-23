@@ -16,6 +16,14 @@ import off.kys.backtalk.presentation.model.MessageUiModel
 import off.kys.backtalk.util.emptyString
 
 /**
+ * A deletion or edit that can be restored from the undo bar.
+ */
+sealed interface PendingUndo {
+    data class Delete(val messages: List<MessageEntity>) : PendingUndo
+    data class Edit(val original: MessageEntity) : PendingUndo
+}
+
+/**
  * Data class representing the state of the messages screen.
  *
  * @param messages The list of messages to display.
@@ -52,8 +60,7 @@ data class MessagesUiState(
     val scaffoldStatus: ScaffoldStatus = ScaffoldStatus.None,
     val scaffoldMessage: StatusMessage? = null,
     val scaffoldAction: StatusAction? = null,
-    val recentlyDeletedMessages: PersistentList<MessageEntity> = persistentListOf(),
-    val recentlyEditedMessage: MessageEntity? = null,
+    val pendingUndo: PendingUndo? = null,
     val messageContextMenuEntity: MessageUiModel? = null,
     val selectionMetrics: SelectionMetrics = SelectionMetrics(),
     val hashtags: PersistentList<String> = persistentListOf(),

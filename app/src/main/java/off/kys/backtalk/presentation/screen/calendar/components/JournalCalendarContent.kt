@@ -395,7 +395,7 @@ private fun JournalEntryRow(
                 modifier = Modifier.padding(top = 2.dp)
             )
             Text(
-                text = entry.text.ifBlank { stringResource(R.string.journal_export_media) },
+                text = entry.text.ifBlank { stringResource(R.string.statistics_on_this_day_media) },
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

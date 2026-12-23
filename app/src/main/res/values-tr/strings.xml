@@ -54,6 +54,7 @@
     <string name="journal_export_persona_all">Tüm kişiler</string>
     <string name="journal_export_persona_self">Sadece ben</string>
     <string name="journal_export_thread_action">Konuyu dışa aktar</string>
+    <string name="journal_export_thread_success">Konu Markdown olarak dışa aktarıldı</string>
     <string name="journal_export_thread_title">Backtalk Konusu</string>
     <string name="journal_export_to_date">Bitiş</string>
     <string name="journal_calendar_title">Günlük Takvimi</string>

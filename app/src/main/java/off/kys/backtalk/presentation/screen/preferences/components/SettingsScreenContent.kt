@@ -117,6 +117,7 @@ fun SettingsScreenContent(
         contract = ActivityResultContracts.CreateDocument("text/markdown")
     ) { uri ->
         uri?.let { onEvent(SettingsUiEvent.ExportJournal(it, pendingJournalOptions)) }
+        pendingJournalOptions = JournalExportOptions()
     }
 
     val folderLauncher = rememberLauncherForActivityResult(

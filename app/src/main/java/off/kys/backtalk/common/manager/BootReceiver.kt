@@ -28,29 +28,35 @@ class BootReceiver : BroadcastReceiver(), KoinComponent {
         val pendingResult = goAsync()
         scope.launch {
             try {
-                val now = System.currentTimeMillis()
-                repository.getAllScheduledMessagesSync().forEach { scheduled ->
-                    val repeat = scheduled.repeatFrequency
-                    val updated = if (repeat != null && scheduled.scheduledTimestamp <= now) {
-                        scheduled.copy(
-                            scheduledTimestamp = repeat.nextTimestampAfter(
-                                previousTimestamp = scheduled.scheduledTimestamp,
-                                now = now
-                            )
-                        )
-                    } else {
-                        scheduled
-                    }
-                    if (updated != scheduled) {
-                        repository.insertScheduledMessage(updated)
-                    }
-                    if (updated.scheduledTimestamp > now) {
-                        alarmScheduler.schedule(updated)
-                    }
-                }
+                reschedule(repository, alarmScheduler)
             } finally {
                 pendingResult.finish()
             }
+        }
+    }
+
+    internal suspend fun reschedule(
+        repository: MessagesRepository,
+        alarmScheduler: AlarmScheduler,
+        now: Long = System.currentTimeMillis()
+    ) {
+        repository.getAllScheduledMessagesSync().forEach { scheduled ->
+            val repeat = scheduled.repeatFrequency
+            val updated = if (repeat != null && scheduled.scheduledTimestamp <= now) {
+                scheduled.copy(
+                    scheduledTimestamp = repeat.nextTimestampAfter(
+                        previousTimestamp = scheduled.scheduledTimestamp,
+                        now = now
+                    )
+                )
+            } else {
+                scheduled
+            }
+            if (updated != scheduled) {
+                repository.insertScheduledMessage(updated)
+            }
+            // Past one-time reminders fire immediately; repeating ones were moved ahead.
+            alarmScheduler.schedule(updated)
         }
     }
 }

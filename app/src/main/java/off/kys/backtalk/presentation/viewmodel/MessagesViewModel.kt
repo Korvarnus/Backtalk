@@ -1,7 +1,6 @@
 package off.kys.backtalk.presentation.viewmodel
 
 import android.app.Application
-import android.webkit.MimeTypeMap
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,6 +9,7 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentMap
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -35,8 +35,8 @@ import off.kys.backtalk.presentation.components.status_scaffold.StatusMessage
 import off.kys.backtalk.presentation.event.MessagesUiEvent
 import off.kys.backtalk.presentation.model.MessageUiModel
 import off.kys.backtalk.presentation.state.messages.MessagesUiState
+import off.kys.backtalk.presentation.state.messages.PendingUndo
 import off.kys.backtalk.presentation.state.messages.SelectionMetrics
-import off.kys.backtalk.util.HashUtils
 import off.kys.backtalk.util.MediaUtils
 import off.kys.backtalk.util.WorkScheduler
 import off.kys.backtalk.util.emptyString
@@ -53,7 +53,8 @@ class MessagesViewModel(
     private val useCases: MessagesUseCases,
     private val preferences: BacktalkPreferences,
     private val personaRepository: PersonaRepository,
-    private val application: Application
+    private val application: Application,
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : AndroidViewModel(application), KoinComponent {
 
     private val alarmScheduler: AlarmScheduler by inject()
@@ -246,9 +247,7 @@ class MessagesViewModel(
                 }
             }
 
-            MessagesUiEvent.UndoDeleteMessages -> undoDeleteMessages()
-
-            MessagesUiEvent.UndoEditMessage -> undoEditMessage()
+            MessagesUiEvent.UndoLastChange -> undoLastChange()
 
             MessagesUiEvent.MarkSwipeHintShown -> {
                 preferences.swipeHintShown = true
@@ -261,7 +260,6 @@ class MessagesViewModel(
 
     private fun sendMediaMessages(uris: List<String>, type: String, description: String?) {
         val replyTo = _uiState.value.replyingTo
-        val smartPointing = preferences.smartImagePointingEnabled
 
         viewModelScope.launch(Dispatchers.IO) {
             showScaffoldMessage(
@@ -271,37 +269,16 @@ class MessagesViewModel(
             )
             runCatching {
                 var actualMediaType = type
-                val mediaPaths = uris.mapNotNull { uri ->
-                    val sourceUri = uri.toUri()
-                    val currentType = if (type == "image/*") {
-                        application.contentResolver.getType(sourceUri) ?: type
-                    } else type
-                    actualMediaType = currentType
-                    val extension =
-                        MimeTypeMap.getSingleton().getExtensionFromMimeType(currentType) ?: "jpg"
-                    val mediaDir = File(application.filesDir, "media").apply { mkdirs() }
-                    val fileName = if (smartPointing) {
-                        application.contentResolver.openInputStream(sourceUri)?.use {
-                            HashUtils.calculateSha256(it)
-                        } ?: System.currentTimeMillis().toString()
-                    } else {
-                        "media_${System.currentTimeMillis()}_${sourceUri.lastPathSegment}.$extension"
-                    }
-                    val destFile = File(mediaDir, fileName)
-                    if (smartPointing && destFile.exists()) return@mapNotNull destFile.absolutePath
-                    application.contentResolver.openInputStream(sourceUri)?.use { input ->
-                        destFile.outputStream().use { input.copyTo(it) }
-                    }
-                    if (preferences.removeImageMetadataEnabled && currentType.startsWith("image/") && currentType != "image/gif") {
-                        MediaUtils.stripImageMetadata(destFile)
-                    }
-                    if (currentType.startsWith("image/") && currentType != "image/gif") {
-                        MediaUtils.compressImage(
-                            destFile,
-                            preferences.imageCompressionLevel.quality
-                        )
-                    }
-                    destFile.absolutePath
+                val mediaPaths = uris.mapIndexedNotNull { index, uri ->
+                    val imported = MediaUtils.importMedia(
+                        context = application,
+                        uri = uri.toUri(),
+                        preferences = preferences,
+                        index = index,
+                        fallbackMimeType = type
+                    ) ?: return@mapIndexedNotNull null
+                    actualMediaType = imported.mimeType
+                    imported.path
                 }
 
                 if (mediaPaths.isNotEmpty()) {
@@ -397,7 +374,8 @@ class MessagesViewModel(
         message: StatusMessage,
         status: ScaffoldStatus,
         action: StatusAction? = null,
-        duration: Duration = 3000.milliseconds
+        duration: Duration = 3000.milliseconds,
+        pendingUndo: PendingUndo? = null
     ) {
         scaffoldMessageJob?.cancel()
         scaffoldMessageJob = viewModelScope.launch {
@@ -405,7 +383,8 @@ class MessagesViewModel(
                 it.copy(
                     scaffoldMessage = message,
                     scaffoldStatus = status,
-                    scaffoldAction = action
+                    scaffoldAction = action,
+                    pendingUndo = pendingUndo
                 )
             }
             if (duration > Duration.ZERO) {
@@ -422,8 +401,7 @@ class MessagesViewModel(
                 scaffoldMessage = null,
                 scaffoldStatus = ScaffoldStatus.None,
                 scaffoldAction = null,
-                recentlyDeletedMessages = persistentListOf(),
-                recentlyEditedMessage = null
+                pendingUndo = null
             )
         }
     }
@@ -447,7 +425,7 @@ class MessagesViewModel(
                     isMigrationDone = true
                 }
 
-                withContext(Dispatchers.Default) {
+                withContext(computeDispatcher) {
                     val uiModels =
                         messages.sortedBy { it.timestamp }.map { it.toUiModel() }.toPersistentList()
                     val pinned = uiModels.filter { it.isPinned }.reversed().toPersistentList()
@@ -605,20 +583,12 @@ class MessagesViewModel(
                         editedAt = System.currentTimeMillis()
                     )
                 )
-                _uiState.update {
-                    it.copy(
-                        recentlyEditedMessage = entity,
-                        recentlyDeletedMessages = persistentListOf()
-                    )
-                }
                 showScaffoldMessage(
                     StatusMessage.Res(R.string.chat_message_edited),
                     ScaffoldStatus.Info,
-                    action = StatusAction(
-                        label = application.getString(R.string.chat_undo),
-                        onClick = { onEvent(MessagesUiEvent.UndoEditMessage) }
-                    ),
-                    duration = 5000.milliseconds
+                    action = undoAction(),
+                    duration = 5000.milliseconds,
+                    pendingUndo = PendingUndo.Edit(entity)
                 )
             }
             updateEditingMessage(null)
@@ -674,13 +644,6 @@ class MessagesViewModel(
             val entities = messagesToDelete.mapNotNull { useCases.getMessageById(it.id) }
 
             if (entities.isNotEmpty()) {
-                _uiState.update {
-                    it.copy(
-                        recentlyDeletedMessages = entities.toPersistentList(),
-                        recentlyEditedMessage = null
-                    )
-                }
-
                 ids.forEach { id ->
                     val message = messages.find { it.id == id }
                     if (message != null && !message.isLocked) {
@@ -694,11 +657,9 @@ class MessagesViewModel(
                         else R.string.chat_messages_deleted
                     ),
                     ScaffoldStatus.Info,
-                    action = StatusAction(
-                        label = application.getString(R.string.chat_undo),
-                        onClick = { onEvent(MessagesUiEvent.UndoDeleteMessages) }
-                    ),
-                    duration = 5000.milliseconds
+                    action = undoAction(),
+                    duration = 5000.milliseconds,
+                    pendingUndo = PendingUndo.Delete(entities)
                 )
             }
         }
@@ -708,25 +669,21 @@ class MessagesViewModel(
         }
     }
 
-    private fun undoDeleteMessages() {
-        val messagesToRestore = _uiState.value.recentlyDeletedMessages
-        if (messagesToRestore.isEmpty()) return
+    private fun undoAction() = StatusAction(
+        label = application.getString(R.string.chat_undo),
+        onClick = { onEvent(MessagesUiEvent.UndoLastChange) }
+    )
+
+    private fun undoLastChange() {
+        val pendingUndo = _uiState.value.pendingUndo ?: return
 
         viewModelScope.launch {
-            messagesToRestore.forEach { entity ->
-                useCases.insertMessage(entity)
+            when (pendingUndo) {
+                is PendingUndo.Delete -> pendingUndo.messages.forEach {
+                    useCases.insertMessage(it)
+                }
+                is PendingUndo.Edit -> useCases.insertMessage(pendingUndo.original)
             }
-            _uiState.update { it.copy(recentlyDeletedMessages = persistentListOf()) }
-            dismissScaffoldMessage()
-        }
-    }
-
-    private fun undoEditMessage() {
-        val original = _uiState.value.recentlyEditedMessage ?: return
-
-        viewModelScope.launch {
-            useCases.insertMessage(original)
-            _uiState.update { it.copy(recentlyEditedMessage = null) }
             dismissScaffoldMessage()
         }
     }

@@ -222,14 +222,9 @@ sealed interface MessagesUiEvent {
     data class DeleteMessage(val message: MessageUiModel) : MessagesUiEvent
 
     /**
-     * UI event to undo the last deletion of messages.
+     * UI event to undo the last deletion or edit.
      */
-    data object UndoDeleteMessages : MessagesUiEvent
-
-    /**
-     * UI event to undo the last edit of a message.
-     */
-    data object UndoEditMessage : MessagesUiEvent
+    data object UndoLastChange : MessagesUiEvent
 
     /**
      * UI event to mark the swipe hint as shown.
